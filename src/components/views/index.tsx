@@ -2,9 +2,10 @@ import { Fragment, useState } from 'react'
 import { Trend } from '../shared/ui'
 import {
   DOC_CATEGORIES, MARKERS, markerRange, markersFor, rangeText, supplementsFor, symptomsFor, today, uid,
-  type AppData, type DailyLog, type DocDetails, type DocKind, type DocMeta, type Phase,
+  type AppData, type CarrierPlanSettings, type DailyLog, type DocDetails, type DocKind, type DocMeta, type Phase,
 } from '../../domain/data'
 import { flagFor } from '../../domain/insights'
+import { money, splitBill, type PersonCharges } from '../../domain/carrier'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
 import { isPdf, readDocDetails } from '../shared/pdf'
 
@@ -340,36 +341,49 @@ export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & 
 }
 
 const PHONE_BILL = 'Phone bill'
-const LINE_COLUMN_ORDER = ['Plan', 'Device payment', 'Services', 'One-time charges', 'Taxes & fees', 'Total']
-const money = (v: string) => (v ? Number(v.replace(/[$,]/g, '')) || 0 : 0)
 const fmtMoney = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
 const monthOf = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+const SPLIT_COLUMNS: [keyof PersonCharges, string][] = [
+  ['plan', 'Plan'], ['device', 'Device payment'], ['services', 'Services'], ['oneTime', 'One-time charges'], ['taxes', 'Taxes & fees'], ['total', 'Total'],
+]
 
 function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: DocMeta[]; reread: (docs: DocMeta[]) => void; reading: boolean }) {
   const [month, setMonth] = useState('all')
   const [person, setPerson] = useState('all')
   const names = data.phoneNames ?? {}
-  const nameOf = (line: string) => (line === 'Account' ? 'Account (shared)' : names[line] || line)
+  const plan = data.carrierPlan ?? {}
+  const freeLines = new Set(plan.freeLines ?? [])
+  const nameOf = (line: string) => names[line] || line
   const summaries = bills.filter((b) => b.details?.billType !== 'detail' && b.details?.phoneLines?.length)
   const details = bills.filter((b) => b.details?.billType === 'detail' && b.details?.lineItems?.length)
   const missing = bills.filter((b) => !b.details?.billType && isPdf(b) && !b.details?.noText)
+  const splits = summaries.map((b) => ({ bill: b, split: splitBill(b.details!, plan) })).filter((s) => s.split)
   const numbers = [...new Set([
-    ...summaries.flatMap((b) => b.details!.phoneLines!.map((l) => l.line)),
+    ...splits.flatMap((s) => s.split!.people.map((p) => p.line)),
     ...details.flatMap((b) => b.details!.lineItems!.map((l) => l.line)),
   ])].filter((l) => l.startsWith('('))
+  const typeOf = (line: string) => splits.flatMap((s) => s.split!.people).find((p) => p.line === line)?.type
+  const otherTypes = [...new Set(splits.flatMap((s) => s.split!.people.map((p) => p.type)).filter((t): t is string => !!t && !/voice|phone/i.test(t)))]
   const months = [...new Set([...summaries, ...details].sort((a, b) => b.date.localeCompare(a.date)).map((b) => monthOf(b.date)))]
   const inMonth = (b: DocMeta) => month === 'all' || monthOf(b.date) === month
   const forPerson = (line: string) => person === 'all' || line === person
-  const latestCount = summaries[0]?.details!.phoneLines!.filter((l) => l.line.startsWith('(')).length
+  const latest = splits[0]?.split!.people
 
-  const columns = LINE_COLUMN_ORDER.filter((c) => summaries.some((b) => b.details!.lineColumns?.includes(c)))
-  const summaryRows = summaries.filter(inMonth).flatMap((b) => b.details!.phoneLines!
-    .filter((l) => l.line !== 'Totals' && forPerson(l.line))
-    .map((l) => ({ bill: b, l, values: columns.map((c) => l.values[b.details!.lineColumns!.indexOf(c)] ?? '') })))
-  const summaryTotals = columns.map((_, i) => summaryRows.reduce((sum, r) => sum + money(r.values[i]), 0))
+  const summaryRows = splits.filter((s) => inMonth(s.bill)).flatMap((s) => s.split!.people.filter((p) => forPerson(p.line)).map((p) => ({ bill: s.bill, p })))
+  const columns = SPLIT_COLUMNS.filter(([k]) => ['plan', 'device', 'taxes', 'total'].includes(k) || summaryRows.some((r) => r.p[k]))
+  const sum = (k: keyof PersonCharges) => summaryRows.reduce((a, r) => a + (r.p[k] as number), 0)
+  const checks = person === 'all' ? splits.filter((s) => inMonth(s.bill) && s.split!.billTotal) : []
   const detailRows = details.filter(inMonth).flatMap((b) => b.details!.lineItems!.filter((i) => forPerson(i.line)).map((i) => ({ bill: b, i })))
-  const detailTotal = detailRows.reduce((sum, r) => sum + money(r.i.amount), 0)
+  const detailTotal = detailRows.reduce((a, r) => a + money(r.i.amount), 0)
   const rename = (line: string, name: string) => update((d) => ({ ...d, phoneNames: { ...d.phoneNames, [line]: name } }))
+  const setPlan = (patch: CarrierPlanSettings) => update((d) => ({ ...d, carrierPlan: { ...d.carrierPlan, ...patch } }))
+  const toggleFree = (line: string) => setPlan({ freeLines: freeLines.has(line) ? [...freeLines].filter((l) => l !== line) : [...freeLines, line] })
+  const setTypePrice = (type: string, value: string) => {
+    const prices = { ...plan.typePrices }
+    if (value === '') delete prices[type]
+    else prices[type] = Number(value)
+    setPlan({ typePrices: prices })
+  }
   const filtered = month !== 'all' || person !== 'all' ? ' for this selection' : ' yet'
 
   return (
@@ -377,17 +391,42 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
       <section className="card">
         <h2>People on the account</h2>
         <p className="muted">
-          {missing.length > 0 ? `${missing.length} bill${missing.length === 1 ? ' was' : 's were'} uploaded before per-person details were read. ` : 'Reading improves over time; read your bills again to pick up fixes. '}
+          {missing.length > 0 ? `${missing.length} bill${missing.length === 1 ? ' was' : 's were'} uploaded before per-person details were read. ` : 'Read your bills again to pick up reading fixes. '}
           <button onClick={() => reread(bills.filter((b) => isPdf(b)))} disabled={reading}>{reading ? 'Reading…' : 'Read all bills again'}</button>
         </p>
         {!numbers.length ? <p className="muted">No phone lines found in your bills yet.</p> : (
           <>
-            {latestCount !== undefined && <p><b>{latestCount}</b> line{latestCount === 1 ? '' : 's'} on the latest summary bill ({monthOf(summaries[0].date)}).</p>}
-            <div className="grid">
-              {numbers.map((n) => (
-                <label key={n}>{n}<input value={names[n] ?? ''} placeholder="Name" onChange={(e) => rename(n, e.target.value)} /></label>
-              ))}
-            </div>
+            {latest && (
+              <p>
+                <b>{latest.length}</b> line{latest.length === 1 ? '' : 's'} on the latest summary bill ({monthOf(splits[0].bill.date)}):{' '}
+                {Object.entries(latest.reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.type || 'Other']: (acc[p.type || 'Other'] ?? 0) + 1 }), {}))
+                  .map(([t, n]) => `${n} ${t}`).join(', ')}
+                {freeLines.size > 0 && `, ${freeLines.size} free`}.
+              </p>
+            )}
+            <p className="muted">The plan is billed once for the account. It's split equally across paying voice lines; free lines pay $0. Taxes and account fees are split by each line's plan share.</p>
+            <table>
+              <thead><tr><th>Number</th><th>Type</th><th>Name</th><th>Free line</th></tr></thead>
+              <tbody>
+                {numbers.map((n) => (
+                  <tr key={n}>
+                    <td>{n}</td>
+                    <td>{typeOf(n) ?? ''}</td>
+                    <td><input value={names[n] ?? ''} placeholder="Name" onChange={(e) => rename(n, e.target.value)} /></td>
+                    <td><input type="checkbox" checked={freeLines.has(n)} onChange={() => toggleFree(n)} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {otherTypes.length > 0 && (
+              <div className="grid">
+                {otherTypes.map((t) => (
+                  <label key={t}>{t} plan price per line (before tax)
+                    <input type="number" min="0" step="0.01" placeholder="From bill" value={plan.typePrices?.[t] ?? ''} onChange={(e) => setTypePrice(t, e.target.value)} />
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="grid">
               <label>Month<select value={month} onChange={(e) => setMonth(e.target.value)}>
                 <option value="all">All months</option>
@@ -395,7 +434,6 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
               </select></label>
               <label>Person<select value={person} onChange={(e) => setPerson(e.target.value)}>
                 <option value="all">Everyone</option>
-                <option value="Account">Account (shared)</option>
                 {numbers.map((n) => <option key={n} value={n}>{nameOf(n)}</option>)}
               </select></label>
             </div>
@@ -407,13 +445,11 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
           <h2>{nameOf(person)}</h2>
           <div className="doc-details">
             <dl>
-              {person !== 'Account' && <><dt>Number</dt><dd>{person}</dd></>}
-              {summaryRows[0]?.l.type && <><dt>Line type</dt><dd>{summaryRows[0].l.type}</dd></>}
-              <dt>Months</dt><dd>{month === 'all' ? `${new Set([...summaryRows, ...detailRows].map((r) => monthOf(r.bill.date))).size} (all uploaded)` : month}</dd>
-              {columns.map((c, i) => summaryTotals[i] !== 0 && <Fragment key={c}><dt>{c}</dt><dd>{fmtMoney(summaryTotals[i])}</dd></Fragment>)}
-              {summaryRows.length > 1 && columns.includes('Total') && (
-                <><dt>Average per month</dt><dd>{fmtMoney(summaryTotals[columns.indexOf('Total')] / summaryRows.length)}</dd></>
-              )}
+              <dt>Number</dt><dd>{person}{freeLines.has(person) ? ' (free line)' : ''}</dd>
+              {typeOf(person) && <><dt>Line type</dt><dd>{typeOf(person)}</dd></>}
+              <dt>Months</dt><dd>{month === 'all' ? new Set([...summaryRows, ...detailRows].map((r) => monthOf(r.bill.date))).size : month}</dd>
+              {columns.map(([k, label]) => <Fragment key={k}><dt>{label}</dt><dd>{fmtMoney(sum(k))}</dd></Fragment>)}
+              {summaryRows.length > 1 && <><dt>Average per month</dt><dd>{fmtMoney(sum('total') / summaryRows.length)}</dd></>}
               {detailRows.length > 0 && <><dt>Itemized charges</dt><dd>{detailRows.length} totaling {fmtMoney(detailTotal)}</dd></>}
             </dl>
           </div>
@@ -421,24 +457,35 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
       )}
       <section className="card">
         <h2>Summary</h2>
-        <p className="muted">From summary bills: each person's totals per month.</p>
+        <p className="muted">From summary bills: what each person owes per month, with the account plan, taxes and fees split across lines.</p>
         {!summaryRows.length ? <p className="muted">No summary bill data{filtered}.</p> : (
-          <table className="charges">
-            <thead><tr><th>Month</th><th>Person</th><th>Type</th>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-            <tbody>
-              {summaryRows.map(({ bill, l, values }) => (
-                <tr key={`${bill.id}-${l.line}`}>
-                  <td>{monthOf(bill.date)}</td>
-                  <td>{nameOf(l.line)}{names[l.line] && <div className="muted">{l.line}</div>}</td>
-                  <td>{l.type ?? ''}</td>
-                  {values.map((v, i) => <td key={i} className="money">{v || '—'}</td>)}
-                </tr>
-              ))}
-            </tbody>
-            {summaryRows.length > 1 && (
-              <tfoot><tr><th colSpan={3}>Total</th>{summaryTotals.map((t, i) => <th key={i} className="money">{fmtMoney(t)}</th>)}</tr></tfoot>
-            )}
-          </table>
+          <>
+            <table className="charges">
+              <thead><tr><th>Month</th><th>Person</th><th>Type</th>{columns.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+              <tbody>
+                {summaryRows.map(({ bill, p }) => (
+                  <tr key={`${bill.id}-${p.line}`}>
+                    <td>{monthOf(bill.date)}</td>
+                    <td>{nameOf(p.line)}{names[p.line] && <div className="muted">{p.line}</div>}</td>
+                    <td>{p.type ?? ''}{p.free && <div className="muted">Free</div>}</td>
+                    {columns.map(([k]) => <td key={k} className="money">{fmtMoney(p[k] as number)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+              {summaryRows.length > 1 && (
+                <tfoot><tr><th colSpan={3}>Total</th>{columns.map(([k]) => <th key={k} className="money">{fmtMoney(sum(k))}</th>)}</tr></tfoot>
+              )}
+            </table>
+            {checks.map(({ bill, split }) => {
+              const lines = split!.people.reduce((a, p) => a + p.total, 0)
+              const ok = Math.abs(lines - split!.billTotal!) < 0.02
+              return (
+                <p key={bill.id} className={ok ? 'upload-success' : 'upload-error'}>
+                  {monthOf(bill.date)}: lines add up to {fmtMoney(lines)}, bill total is {fmtMoney(split!.billTotal!)}{ok ? '.' : '. Check the free lines and plan prices.'}
+                </p>
+              )
+            })}
+          </>
         )}
       </section>
       <section className="card">
@@ -451,7 +498,7 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
               {detailRows.map(({ bill, i }, n) => (
                 <tr key={`${bill.id}-${n}`}>
                   <td>{monthOf(bill.date)}</td>
-                  <td>{nameOf(i.line)}</td>
+                  <td>{i.line === 'Account' ? 'Account (shared)' : nameOf(i.line)}</td>
                   <td>{i.label || '—'}</td>
                   <td className="money">{i.amount}</td>
                 </tr>
