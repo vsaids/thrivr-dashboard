@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { TuneRounded } from '@mui/icons-material'
+import { Button } from '@mui/material'
 import { INSIGHT_CATS, type InsightCat } from '../../domain/data'
 import { WIDGETS } from './widgetRegistry'
 import type { WidgetProps } from './widgets'
@@ -24,7 +26,13 @@ export function Dashboard({ data, update }: WidgetProps) {
     <>
       <div className="toolbar">
         <h2>Dashboard</h2>
-        <button className={editing ? 'on' : ''} onClick={() => setEditing(!editing)}>⚙ Customize</button>
+        <Button
+          variant={editing ? 'contained' : 'outlined'}
+          startIcon={<TuneRounded />}
+          onClick={() => setEditing(!editing)}
+        >
+          Customize
+        </Button>
       </div>
       {editing && (
         <section className="card">

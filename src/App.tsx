@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Alert, Box, Button, CircularProgress, Paper, Typography } from '@mui/material'
 import { api } from './backend/api'
 import { backend, isBackendConfigured } from './backend/client'
 import { loadCurrentUser, type CurrentUser } from './backend/session'
@@ -12,11 +13,13 @@ import { TrackerLayout, type Tab } from './components/layout/TrackerLayout'
 
 function Tracker({ tab }: { tab: Exclude<Tab, 'Admin'> }) {
   const { data, error, update, replace } = useAppData()
-  if (!data) return <p>{error || 'Loading…'}</p>
+  if (!data) return error
+    ? <Alert severity="error">{error}</Alert>
+    : <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 280 }}><CircularProgress aria-label="Loading health data" /></Box>
   const p = { data, update }
   return (
     <>
-      {error && <div className="banner">{error}</div>}
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       {tab === 'Dashboard' && <Dashboard {...p} />}
       {tab === 'Calendar' && <CalendarView {...p} />}
       {tab === 'Daily log' && <DailyLogView {...p} />}
@@ -32,11 +35,13 @@ function Tracker({ tab }: { tab: Exclude<Tab, 'Admin'> }) {
 function Main({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void }) {
   if (!user.enabled) {
     return (
-      <div className="card" style={{ maxWidth: 360, margin: '60px auto' }}>
-        <h2>Account disabled</h2>
-        <p className="muted">An administrator has disabled this account.</p>
-        <button onClick={onSignOut}>Sign out</button>
-      </div>
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2, bgcolor: 'background.default' }}>
+        <Paper variant="outlined" sx={{ maxWidth: 420, p: 4, borderRadius: 4 }}>
+          <Typography variant="h5" component="h2" gutterBottom>Account disabled</Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>An administrator has disabled this account.</Typography>
+          <Button variant="contained" onClick={onSignOut}>Sign out</Button>
+        </Paper>
+      </Box>
     )
   }
   return (
@@ -69,15 +74,15 @@ function AuthGate() {
     setState({ status: 'out' })
   }
 
-  if (state.status === 'loading') return <p style={{ padding: 20 }}>Loading…</p>
-  if (state.status === 'error') return <p style={{ padding: 20 }}>{state.message}</p>
+  if (state.status === 'loading') return <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><CircularProgress aria-label="Loading account" /></Box>
+  if (state.status === 'error') return <Alert severity="error" sx={{ m: 3 }}>{state.message}</Alert>
   if (state.status === 'out') return <AuthScreen onDone={refresh} />
   return <Main key={state.user.id} user={state.user} onSignOut={signOut} />
 }
 
 export default function App() {
   if (!isBackendConfigured) {
-    return <p style={{ padding: 20 }}>The backend is not configured. Deploy through Amplify, or run `aws amplifygen3 local run` locally.</p>
+    return <Alert severity="warning" sx={{ m: 3 }}>The backend is not configured. Deploy through Amplify, or run `aws amplifygen3 local run` locally.</Alert>
   }
   return <AuthGate />
 }
