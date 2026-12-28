@@ -36,13 +36,14 @@ Requires Node.js 24+, Docker or Finch, and the AWS CLI v2 (`aws amplifygen3`).
 
 ```sh
 npm install
-aws amplifygen3 local run   # starts the local backend, applies migrations, and runs the dev server
+npm start   # runs `aws amplifygen3 local run`: starts the local backend, applies migrations, and runs the dev server
 ```
 
 ### Available scripts
 
 | Command | Purpose |
 | --- | --- |
+| `npm start` | Run the full app locally (`aws amplifygen3 local run`) |
 | `npm run dev` | Start the Vite frontend (needs `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`) |
 | `npm run build` | Type-check and build the frontend |
 | `npm run lint` | Run Oxlint |
