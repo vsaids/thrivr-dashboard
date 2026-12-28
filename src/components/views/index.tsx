@@ -136,7 +136,7 @@ export function UploadDocument({ update, saveFile }: P & Pick<DocumentStorage, '
     setUploading(true)
     setMessage('')
     try {
-      const uploaded = []
+      const uploaded: AppData['docs'] = []
       for (const file of files) {
         const id = uid()
         await saveFile(id, file)
