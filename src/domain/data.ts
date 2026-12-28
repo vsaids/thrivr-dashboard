@@ -106,6 +106,15 @@ export interface AppData {
   tasks: TaskItem[]
   // Names for phone numbers on carrier bills, keyed by number
   phoneNames?: Record<string, string>
+  carrierPlan?: CarrierPlanSettings
+}
+
+// How plan costs billed once at the account level are split across phone lines
+export interface CarrierPlanSettings {
+  // Numbers that get their plan for free; they pay $0 of the account plan and its taxes
+  freeLines?: string[]
+  // Plan price per line for a line type (e.g. Wearable: 7) when the bill only includes it in the account plan
+  typePrices?: Record<string, number>
 }
 
 export const SYMPTOMS = [
