@@ -1,5 +1,5 @@
 {
-  "name": "amplify-sample-dashboard",
+  "name": "healthtracker",
   "deploy": {
     "install": "npm install",
     "build": "npm run build:amplify",
