@@ -7,6 +7,7 @@
     "start": "aws amplifygen3 local run",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:amplify": "npm run build && node -e \"console.log('\\n==> App URL: ' + (process.env.AMPLIFY_APP_URL || 'not set (preview deployments do not get AMPLIFY_APP_URL)') + '\\n')\"",
     "lint": "oxlint",
     "preview": "vite preview"
   },

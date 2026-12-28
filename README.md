@@ -30,6 +30,17 @@ The app's insights are general information only—not medical advice or a substi
 
 If the app has no backend yet, add one first (see the Amplify docs: *Add or remove a backend*). `amplify.jsonc` holds the app name, build settings, and auth settings.
 
+### Single production deployment
+
+The app deploys only to the `production` environment from the `Dev` branch, at the stable URL `https://<app-name>.amplify.app`. The `preview` environment tracks no branches, so pushes to other branches and pull requests don't deploy. One-time setup:
+
+```sh
+aws amplifygen3 app edit --git . --git-branch Dev        # Dev deploys to production
+aws amplifygen3 env edit --env preview --git-branch ""   # stop preview deployments
+```
+
+Each build prints the production URL at the end of the build log (`==> App URL: …`). To use `main` as production later, rerun the first command with `--git-branch main`.
+
 ## Run locally
 
 Requires Node.js 24+, Docker or Finch, and the AWS CLI v2 (`aws amplifygen3`).
@@ -46,6 +57,7 @@ npm start   # runs `aws amplifygen3 local run`: starts the local backend, applie
 | `npm start` | Run the full app locally (`aws amplifygen3 local run`) |
 | `npm run dev` | Start the Vite frontend (needs `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`) |
 | `npm run build` | Type-check and build the frontend |
+| `npm run build:amplify` | Build, then print the deployed app URL (used by Amplify deployments) |
 | `npm run lint` | Run Oxlint |
 | `npm run preview` | Preview the frontend build |
 

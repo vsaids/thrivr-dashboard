@@ -2,7 +2,7 @@
   "name": "amplify-sample-dashboard",
   "deploy": {
     "install": "npm install",
-    "build": "npm run build",
+    "build": "npm run build:amplify",
     "output_directory": "dist"
   },
   "backend": {
