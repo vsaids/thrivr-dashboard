@@ -131,4 +131,8 @@ button.pill.off { opacity: .4; }
 .doc-preview { overflow-wrap: anywhere; }
 .doc-result { margin-top: 16px; }
 .charges .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.charges tfoot th { border-top: 2px solid #e4dfd9; }
+.charges tfoot th { border-top: 2px solid #e4dfd9; color: inherit; font-size: 14px; }
+.charges th, .charges td { border: 1px solid #efedea; vertical-align: top; }
+.charges thead th { background: #faf8f5; white-space: nowrap; }
+.charges th.money { text-align: right; }
+.charges tbody tr:nth-child(even) { background: #fcfbf9; }

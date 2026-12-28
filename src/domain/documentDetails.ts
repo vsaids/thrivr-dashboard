@@ -88,6 +88,7 @@ export function chargeLines(text: string): NonNullable<DocDetails['charges']> {
 // Column headers in a carrier's per-line summary table, matched in the order they appear on the line
 const LINE_COLUMNS: [RegExp, string][] = [
   [/\bplans?\b/i, 'Plan'],
+  [/\busage\b/i, 'Usage'],
   [/\bequipment\b|\bdevices?\b/i, 'Device payment'],
   [/\bservices\b/i, 'Services'],
   [/\bone-?\s?time\b/i, 'One-time charges'],
@@ -142,37 +143,70 @@ function placeCells(cells: { value: string; start: number; end: number }[], colu
   return out
 }
 
+const LINE_TYPE = /\b(voice|wearable|tablet|mobile internet|hotspot|smartwatch|watch|data)\b/i
+const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+
+// Each line's section in the bill starts with its number, and the next line or two read "Name | Voice".
+// Sections sit side by side, so the type nearest to the right of the number's column is the one that belongs to it.
+export function lineTypes(layout: string): Map<string, string> {
+  const lines = layout.split('\n')
+  const types = new Map<string, string>()
+  for (const [n, line] of lines.entries()) {
+    for (const m of line.matchAll(new RegExp(PHONE, 'g'))) {
+      const key = formatPhone(m[0])
+      if (types.has(key)) continue
+      let best: { type: string; d: number } | undefined
+      for (let k = n + 1; k <= n + 3 && k < lines.length; k++) {
+        for (const t of lines[k].matchAll(/\|\s*([A-Za-z][A-Za-z ]*?)(?=\s{2,}|\s*\||\s*$)/g)) {
+          const d = t.index - m.index
+          if (d < -5 || d > 60 || !LINE_TYPE.test(t[1])) continue
+          if (!best || Math.abs(d) < best.d) best = { type: titleCase(t[1].trim()), d: Math.abs(d) }
+        }
+      }
+      if (best) types.set(key, best.type)
+    }
+  }
+  return types
+}
+
+const ROW_LABEL = String.raw`${PHONE}|Account(?: charges)?|Totals?|No\. of lines`
+const TRAILING_CELLS = /(?:\s+(?:[-–]|[-–]?\$\s?\d{1,3}(?:,\d{3})*\.\d{2}))+\s*$/
+
 // The bill summary's per-line table: "Account", "Totals" and one row per phone number.
-// Pass layout text (items placed at their x positions) so blank cells don't shift amounts into the wrong column.
+// Blank cells are usually printed as "-", so a row's last N cells line up with the N headers; without them,
+// layout text (items placed at their x positions) puts each amount under the nearest header.
 export function phoneLineTable(text: string, layout?: string): Pick<DocDetails, 'lineColumns' | 'phoneLines'> {
   const lines = (layout ?? text).split('\n')
-  const header = layout ? headerColumns(lines) : undefined
-  const columns: Column[] = header?.columns.length
-    ? header.columns
-    : (() => {
-      const h = headerColumns(text.split('\n'))
-      return (h?.columns.length ? h.columns.map((c) => c.name) : DEFAULT_LINE_COLUMNS).map((name) => ({ name, start: 0, end: 0 }))
-    })()
-  const positioned = !!header?.columns.length
+  const header = headerColumns(lines)
+  const columns: Column[] = header?.columns.length ? header.columns : DEFAULT_LINE_COLUMNS.map((name) => ({ name, start: 0, end: 0 }))
+  const positioned = !!layout && !!header?.columns.length
+  const types = layout ? lineTypes(layout) : new Map<string, string>()
   const rows = new Map<string, NonNullable<DocDetails['phoneLines']>[number]>()
   for (const [n, line] of lines.entries()) {
     if (header && n <= header.at) continue
-    const m = line.match(new RegExp(String.raw`^(\s*)(${PHONE}|Account|Totals?)\b(.*)$`, 'i'))
+    const m = line.match(new RegExp(String.raw`^(\s*)(${ROW_LABEL})\b(.*)$`, 'i'))
     if (!m) continue
-    const offset = m[1].length + m[2].length
-    const cells = [...m[3].matchAll(CELL)].map((c) => ({
+    const isPhone = new RegExp(`^${PHONE}$`).test(m[2])
+    const key = isPhone ? formatPhone(m[2]) : /^account/i.test(m[2]) ? 'Account' : 'Totals'
+    // The summary comes first in the bill; later pages repeat numbers with other amounts
+    if (rows.has(key)) continue
+    const tail = m[3].match(TRAILING_CELLS)
+    if (!tail) continue
+    const offset = m[1].length + m[2].length + tail.index!
+    const cells = [...tail[0].matchAll(CELL)].map((c) => ({
       value: /^[-–]$/.test(c[0]) ? '' : c[0].replace(/\s/g, '').replace('–', '-'),
       start: offset + c.index,
       end: offset + c.index + c[0].length,
     }))
-    if (cells.length < (positioned ? 1 : 2)) continue
-    const key = /^totals?$/i.test(m[2]) ? 'Totals' : /^account$/i.test(m[2]) ? 'Account' : formatPhone(m[2])
-    // The summary comes first in the bill; later pages repeat numbers with other amounts
-    if (rows.has(key)) continue
-    const type = m[3].slice(0, m[3].search(CELL)).replace(/\s+/g, ' ').trim()
-    // "Total due", "Account number" etc. aren't table rows
-    if (!m[2].startsWith('(') && !/^\d/.test(m[2]) && type) continue
-    rows.set(key, { line: key, ...(type ? { type } : {}), values: placeCells(cells, columns, positioned) })
+    if (!cells.some((c) => c.value)) continue
+    // "Total due $429.48" and the like aren't table rows
+    if (!isPhone && cells.length < Math.min(2, columns.length)) continue
+    const values = cells.length >= columns.length
+      ? cells.slice(-columns.length).map((c) => c.value)
+      : placeCells(cells.filter((c) => c.value), columns, positioned)
+    const label = m[3].slice(0, tail.index).replace(/\s+p\.\s?\d+\b/gi, '').replace(/\s+/g, ' ').trim()
+    const type = types.get(key) ?? (LINE_TYPE.test(label) ? label : undefined)
+    rows.set(key, { line: key, ...(type ? { type } : {}), values })
   }
   if (![...rows.keys()].some((k) => k.startsWith('('))) return {}
   return { lineColumns: columns.map((c) => c.name), phoneLines: [...rows.values()] }

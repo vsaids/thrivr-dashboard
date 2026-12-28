@@ -342,9 +342,10 @@ export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & 
 
 const PHONE_BILL = 'Phone bill'
 const fmtMoney = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
+const cellMoney = (n: number) => (n ? fmtMoney(n) : '—')
 const monthOf = (date: string) => new Date(`${date}T00:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 const SPLIT_COLUMNS: [keyof PersonCharges, string][] = [
-  ['plan', 'Plan'], ['device', 'Device payment'], ['services', 'Services'], ['oneTime', 'One-time charges'], ['taxes', 'Taxes & fees'], ['total', 'Total'],
+  ['plan', 'Plan'], ['device', 'Device payment'], ['services', 'Services & usage'], ['oneTime', 'One-time & credits'], ['taxes', 'Taxes & fees'], ['total', 'Total'],
 ]
 
 function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: DocMeta[]; reread: (docs: DocMeta[]) => void; reading: boolean }) {
@@ -460,22 +461,22 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
         <p className="muted">From summary bills: what each person owes per month, with the account plan, taxes and fees split across lines.</p>
         {!summaryRows.length ? <p className="muted">No summary bill data{filtered}.</p> : (
           <>
-            <table className="charges">
-              <thead><tr><th>Month</th><th>Person</th><th>Type</th>{columns.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
+            <div className="table-scroll"><table className="charges">
+              <thead><tr><th>Month</th><th>Person</th><th>Type</th>{columns.map(([k, label]) => <th key={k} className="money">{label}</th>)}</tr></thead>
               <tbody>
                 {summaryRows.map(({ bill, p }) => (
                   <tr key={`${bill.id}-${p.line}`}>
                     <td>{monthOf(bill.date)}</td>
                     <td>{nameOf(p.line)}{names[p.line] && <div className="muted">{p.line}</div>}</td>
                     <td>{p.type ?? ''}{p.free && <div className="muted">Free</div>}</td>
-                    {columns.map(([k]) => <td key={k} className="money">{fmtMoney(p[k] as number)}</td>)}
+                    {columns.map(([k]) => <td key={k} className="money">{k === 'total' ? <b>{fmtMoney(p.total)}</b> : cellMoney(p[k] as number)}</td>)}
                   </tr>
                 ))}
               </tbody>
               {summaryRows.length > 1 && (
                 <tfoot><tr><th colSpan={3}>Total</th>{columns.map(([k]) => <th key={k} className="money">{fmtMoney(sum(k))}</th>)}</tr></tfoot>
               )}
-            </table>
+            </table></div>
             {checks.map(({ bill, split }) => {
               const lines = split!.people.reduce((a, p) => a + p.total, 0)
               const ok = Math.abs(lines - split!.billTotal!) < 0.02

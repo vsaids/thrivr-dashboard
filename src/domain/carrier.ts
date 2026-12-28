@@ -42,7 +42,7 @@ export function splitBill(details: DocDetails, settings: CarrierPlanSettings = {
   }
 
   let accountPlan = get(account, 'Plan')
-  const accountOwn = get(account, 'Device payment') + get(account, 'Services') + get(account, 'One-time charges') + get(account, 'Taxes & fees')
+  const accountOwn = get(account, 'Device payment') + get(account, 'Usage') + get(account, 'Services') + get(account, 'One-time charges') + get(account, 'Taxes & fees')
   const accountTotal = get(account, 'Total')
   // When the account row has a Total, anything not under a named column there is taxes and fees
   const accountExtras = accountTotal ? accountTotal - accountPlan : accountOwn
@@ -76,7 +76,7 @@ export function splitBill(details: DocDetails, settings: CarrierPlanSettings = {
       free: free.has(o.r.line),
       plan: round(planOf[i]),
       device: get(o.r, 'Device payment'),
-      services: get(o.r, 'Services'),
+      services: round(get(o.r, 'Services') + get(o.r, 'Usage')),
       oneTime: get(o.r, 'One-time charges'),
       taxes: round(ownTaxes + extra),
       total: round(lineTotal + (planOf[i] - o.plan) + pricedFromAccount + extra),
