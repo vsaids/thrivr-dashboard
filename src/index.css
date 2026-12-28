@@ -122,3 +122,11 @@ button.pill.off { opacity: .4; }
   .adh { grid-template-columns: 1fr auto; }
   .adh .bar { grid-column: 1 / -1; }
 }
+.doc-details { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: #faf8f6; white-space: normal; }
+.doc-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.doc-details dt { color: #77736e; }
+.doc-details dd { margin: 0; font-weight: 600; }
+.doc-details table { margin: 0; }
+.doc-details button { justify-self: start; }
+.doc-preview { overflow-wrap: anywhere; }
+.doc-result { margin-top: 16px; }

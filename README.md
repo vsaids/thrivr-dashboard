@@ -10,6 +10,8 @@ The app's insights are general information only—not medical advice or a substi
 - Per-user data: every row is owned by one user and protected by row-level security
 - The first account created becomes the admin. Admins can disable/enable accounts and grant or revoke admin, but cannot read other users' health data
 - Configurable dashboard, daily logs, lab trends, calendar, document uploads (up to 8 MB each), checklists
+- Reads details from uploaded PDFs with selectable text, in the browser: lab values (can be added to Labs) and amount due, due date, billing period and usage from phone, electricity and water bills
+- Carrier tab for uploading T-Mobile PDF bills and listing them by amount due, due date and billing period
 - JSON export/import of your data; uploaded documents are not included
 
 ## Architecture

@@ -9,6 +9,7 @@ import {
   FavoriteRounded,
   LogoutRounded,
   MenuRounded,
+  PhoneIphoneRounded,
   ScienceRounded,
   SettingsRounded,
   UploadFileRounded,
@@ -36,6 +37,7 @@ const TABS = [
   ['Labs', ScienceRounded],
   ['Upload', UploadFileRounded],
   ['Documents', DescriptionRounded],
+  ['Carrier', PhoneIphoneRounded],
   ['Checklist', ChecklistRounded],
   ['Settings', SettingsRounded],
 ] as const

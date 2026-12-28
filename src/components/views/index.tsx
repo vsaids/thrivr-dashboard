@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Trend } from '../shared/ui'
 import {
   DOC_CATEGORIES, MARKERS, markerRange, markersFor, rangeText, supplementsFor, symptomsFor, today, uid,
-  type AppData, type DailyLog, type Phase,
+  type AppData, type DailyLog, type DocKind, type DocMeta, type Phase,
 } from '../../domain/data'
 import { flagFor } from '../../domain/insights'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
+import { isPdf, readDocDetails } from '../shared/pdf'
 
 type Update = (fn: (d: AppData) => AppData) => void
 interface P { data: AppData; update: Update }
@@ -118,46 +119,108 @@ export function Labs({ data, update }: P) {
   )
 }
 
-export function UploadDocument({ update, saveFile }: P & Pick<DocumentStorage, 'saveFile'>) {
-  const [category, setCategory] = useState(DOC_CATEGORIES[0])
+const DOC_KIND_LABEL: Record<DocKind, string> = {
+  lab: 'Lab report', phone: 'Phone bill', electricity: 'Electricity bill', water: 'Water bill', other: 'Document',
+}
+
+function DocDetailsView({ doc, data, update }: P & { doc: DocMeta }) {
+  const details = doc.details
+  if (!details) return null
+  const addLabs = () => update((d) => {
+    const fresh = details.labs.filter((l) => !d.labs.some((x) => x.date === doc.date && x.marker === l.marker && x.value === l.value))
+    return {
+      ...d,
+      labs: [...d.labs, ...fresh.map((l) => ({ id: uid(), date: doc.date, marker: l.marker, value: l.value }))],
+      docs: d.docs.map((x) => (x.id === doc.id && x.details ? { ...x, details: { ...x.details, labsAdded: true } } : x)),
+    }
+  })
+  return (
+    <div className="doc-details">
+      <b>{DOC_KIND_LABEL[details.kind]}</b>
+      {details.noText && <p className="muted">No selectable text found. This may be a scanned PDF.</p>}
+      {!details.noText && !details.fields.length && !details.labs.length && !details.preview && <p className="muted">No details recognized.</p>}
+      {details.fields.length > 0 && (
+        <dl>{details.fields.map((f) => <Fragment key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></Fragment>)}</dl>
+      )}
+      {details.labs.length > 0 && (
+        <>
+          <table>
+            <thead><tr><th>Marker</th><th>Value</th><th>Status</th></tr></thead>
+            <tbody>
+              {details.labs.map((l) => {
+                const f = flagFor(l.marker, l.value, data.kind)
+                return <tr key={l.marker}><td>{l.marker}</td><td>{l.value} {MARKERS.find((m) => m.name === l.marker)?.unit}</td><td className={f}>{flagLabel(f)}</td></tr>
+              })}
+            </tbody>
+          </table>
+          <p className="muted">Check the values and units against the report before adding them.</p>
+          <button onClick={addLabs} disabled={details.labsAdded}>{details.labsAdded ? 'Added to Labs' : `Add ${details.labs.length} value${details.labs.length === 1 ? '' : 's'} to Labs (${doc.date})`}</button>
+        </>
+      )}
+      {details.preview && <p className="muted doc-preview">{details.preview}…</p>}
+    </div>
+  )
+}
+
+interface UploadOptions {
+  fixedCategory?: string
+  title?: string
+  intro?: string
+}
+
+export function UploadDocument({ data, update, saveFile, fixedCategory, title = 'Upload document', intro }: P & Pick<DocumentStorage, 'saveFile'> & UploadOptions) {
+  const [chosenCategory, setCategory] = useState(DOC_CATEGORIES[0])
+  const category = fixedCategory ?? chosenCategory
   const [date, setDate] = useState(today())
   const [files, setFiles] = useState<File[]>([])
   const [uploading, setUploading] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
+  const [recent, setRecent] = useState<string[]>([])
 
   const addFiles = (incoming: FileList | null) => {
     if (!incoming) return
     setFiles(Array.from(incoming))
-    setMessage('')
+    setMessage(null)
   }
 
   const upload = async () => {
     if (!files.length) return
     setUploading(true)
-    setMessage('')
-    try {
-      const uploaded: AppData['docs'] = []
-      for (const file of files) {
-        const id = uid()
+    setMessage(null)
+    setRecent([])
+    const failed: File[] = []
+    const errors: string[] = []
+    let uploaded = 0
+    for (const file of files) {
+      const id = uid()
+      try {
         await saveFile(id, file)
-        uploaded.push({ id, name: file.name, date, category, type: file.type, size: file.size })
+      } catch (error) {
+        failed.push(file)
+        errors.push(`${file.name}: ${error instanceof Error ? error.message : 'Upload failed.'}`)
+        continue
       }
-      update((d) => ({ ...d, docs: [...d.docs, ...uploaded] }))
-      setFiles([])
-      setMessage(`${uploaded.length} document${uploaded.length === 1 ? '' : 's'} uploaded.`)
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Upload failed.')
-    } finally {
-      setUploading(false)
+      const details = await readDocDetails(file, file.name, data.kind)
+      // Record each file as soon as it's saved, so a later failure can't orphan it
+      update((d) => ({ ...d, docs: [...d.docs, { id, name: file.name, date, category, type: file.type, size: file.size, ...(details ? { details } : {}) }] }))
+      if (details) setRecent((r) => [...r, id])
+      uploaded++
     }
+    // Keep failed files selected so they can be retried
+    setFiles(failed)
+    const done = uploaded ? `${uploaded} document${uploaded === 1 ? '' : 's'} uploaded.` : ''
+    setMessage(failed.length
+      ? { text: [done, `Couldn't upload ${errors.join('; ')}`].filter(Boolean).join(' '), error: true }
+      : { text: done, error: false })
+    setUploading(false)
   }
 
   return (
     <section className="card">
-      <h2>Upload document</h2>
-      <p className="muted">Add medical records, reports, prescriptions, or other health documents.</p>
+      <h2>{title}</h2>
+      <p className="muted">{intro ?? 'Add medical records, lab reports, bills, or other documents. Details are read from PDFs with selectable text.'}</p>
       <div className="grid">
-        <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        {!fixedCategory && <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>}
         <label>Document date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
       </div>
       <label
@@ -170,8 +233,14 @@ export function UploadDocument({ update, saveFile }: P & Pick<DocumentStorage, '
         <strong>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose files or drag them here'}</strong>
         <span className="muted">{files.length ? files.map((file) => file.name).join(', ') : 'Up to 8 MB per file'}</span>
       </label>
-      {message && <p className={message.includes('failed') || message.includes('smaller') ? 'upload-error' : 'upload-success'}>{message}</p>}
+      {message && <p className={message.error ? 'upload-error' : 'upload-success'}>{message.text}</p>}
       <button onClick={upload} disabled={!files.length || uploading}>{uploading ? 'Uploading…' : 'Upload document'}</button>
+      {data.docs.filter((d) => recent.includes(d.id)).map((d) => (
+        <div key={d.id} className="doc-result">
+          <h3>{d.name}</h3>
+          <DocDetailsView doc={d} data={data} update={update} />
+        </div>
+      ))}
     </section>
   )
 }
@@ -179,15 +248,28 @@ export function UploadDocument({ update, saveFile }: P & Pick<DocumentStorage, '
 export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & DocumentStorage) {
   const [category, setCategory] = useState(DOC_CATEGORIES[0])
   const [date, setDate] = useState('2026-09-01')
+  const [open, setOpen] = useState<string | null>(null)
+  const [reading, setReading] = useState<string | null>(null)
   const upload = async (files: FileList | null) => {
     if (!files) return
     for (const f of Array.from(files)) {
       const id = uid()
       await saveFile(id, f)
-      update((d) => ({ ...d, docs: [...d.docs, { id, name: f.name, date, category, type: f.type, size: f.size }] }))
+      const details = await readDocDetails(f, f.name, data.kind)
+      update((d) => ({ ...d, docs: [...d.docs, { id, name: f.name, date, category, type: f.type, size: f.size, ...(details ? { details } : {}) }] }))
     }
   }
-  const open = async (id: string, download: boolean, name: string) => {
+  // For PDFs uploaded before details were read automatically
+  const readDetails = async (doc: DocMeta) => {
+    setReading(doc.id)
+    const blob = await loadFile(doc.id)
+    const details = blob && await readDocDetails(blob, doc.name, data.kind)
+    setReading(null)
+    if (!details) return alert('Could not read details from this PDF.')
+    update((d) => ({ ...d, docs: d.docs.map((x) => (x.id === doc.id ? { ...x, details } : x)) }))
+    setOpen(doc.id)
+  }
+  const openFile = async (id: string, download: boolean, name: string) => {
     const blob = await loadFile(id)
     if (!blob) return
     const url = URL.createObjectURL(blob)
@@ -200,7 +282,7 @@ export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & 
   return (
     <section className="card">
       <h2>Documents</h2>
-      <p className="muted">Files are stored only in this browser (IndexedDB) and never uploaded anywhere.</p>
+      <p className="muted">Files are saved to your account (up to 8 MB each) and only you can see them.</p>
       <div className="grid">
         <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
         <label>Document date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -210,18 +292,67 @@ export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & 
         <thead><tr><th>Date</th><th>Name</th><th>Category</th><th>Size</th><th /></tr></thead>
         <tbody>
           {[...data.docs].sort((a, b) => b.date.localeCompare(a.date)).map((d) => (
-            <tr key={d.id}>
-              <td>{d.date}</td><td>{d.name}</td><td>{d.category}</td><td>{(d.size / 1024).toFixed(0)} KB</td>
-              <td>
-                <button onClick={() => open(d.id, false, d.name)}>View</button>{' '}
-                <button onClick={() => open(d.id, true, d.name)}>Download</button>{' '}
-                <button className="danger" onClick={async () => { await deleteFile(d.id); update((x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) })) }}>×</button>
-              </td>
-            </tr>
+            <Fragment key={d.id}>
+              <tr>
+                <td>{d.date}</td><td>{d.name}</td><td>{d.category}</td><td>{(d.size / 1024).toFixed(0)} KB</td>
+                <td>
+                  {d.details
+                    ? <button className={open === d.id ? 'on' : ''} onClick={() => setOpen(open === d.id ? null : d.id)}>Details</button>
+                    : isPdf(d) && <button onClick={() => readDetails(d)} disabled={reading === d.id}>{reading === d.id ? 'Reading…' : 'Read details'}</button>}{' '}
+                  <button onClick={() => openFile(d.id, false, d.name)}>View</button>{' '}
+                  <button onClick={() => openFile(d.id, true, d.name)}>Download</button>{' '}
+                  <button className="danger" onClick={async () => { await deleteFile(d.id); update((x) => ({ ...x, docs: x.docs.filter((y) => y.id !== d.id) })) }}>×</button>
+                </td>
+              </tr>
+              {open === d.id && d.details && (
+                <tr><td colSpan={5}><DocDetailsView doc={d} data={data} update={update} /></td></tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </section>
+  )
+}
+
+const PHONE_BILL = 'Phone bill'
+
+export function Carrier({ data, update, saveFile, loadFile }: P & Pick<DocumentStorage, 'saveFile' | 'loadFile'>) {
+  const bills = data.docs
+    .filter((d) => d.category === PHONE_BILL || d.details?.kind === 'phone')
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const field = (d: DocMeta, label: string) => d.details?.fields.find((f) => f.label === label)?.value ?? '—'
+  const view = async (id: string) => {
+    const blob = await loadFile(id)
+    if (blob) window.open(URL.createObjectURL(blob), '_blank')
+  }
+  return (
+    <>
+      <UploadDocument
+        data={data}
+        update={update}
+        saveFile={saveFile}
+        fixedCategory={PHONE_BILL}
+        title="Upload T-Mobile bill"
+        intro="Upload your T-Mobile PDF bills. The amount due, due date and billing period are read automatically."
+      />
+      <section className="card">
+        <h2>T-Mobile bills</h2>
+        {bills.length ? (
+          <table>
+            <thead><tr><th>Bill date</th><th>Billing period</th><th>Amount due</th><th>Due date</th><th /></tr></thead>
+            <tbody>
+              {bills.map((d) => (
+                <tr key={d.id}>
+                  <td>{d.date}</td><td>{field(d, 'Billing period')}</td><td>{field(d, 'Amount due')}</td><td>{field(d, 'Due date')}</td>
+                  <td><button onClick={() => view(d.id)}>View</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="muted">No bills uploaded yet.</p>}
+      </section>
+    </>
   )
 }
 

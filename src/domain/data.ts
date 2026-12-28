@@ -34,6 +34,18 @@ export interface LabResult {
   value: number
 }
 
+export type DocKind = 'lab' | 'phone' | 'electricity' | 'water' | 'other'
+
+// Details read from a PDF's text when it is uploaded
+export interface DocDetails {
+  kind: DocKind
+  fields: { label: string; value: string }[]
+  labs: { marker: string; value: number }[]
+  noText?: boolean
+  preview?: string
+  labsAdded?: boolean
+}
+
 export interface DocMeta {
   id: string
   name: string
@@ -41,6 +53,7 @@ export interface DocMeta {
   category: string
   type: string
   size: number
+  details?: DocDetails
 }
 
 export interface TaskItem {
@@ -158,7 +171,7 @@ export const rangeText = (m: MarkerDef | undefined, k: Kind) => {
 export const markersFor = (k: Kind) => MARKERS.filter((m) => !m.only || m.only === k)
 export const markerRange = (m: MarkerDef, k: Kind) => (k === 'male' && m.male ? m.male : m)
 
-export const DOC_CATEGORIES = ['Blood work', 'Semen analysis', 'Imaging / ultrasound', 'Prescription', 'Doctor notes', 'Insurance', 'Other']
+export const DOC_CATEGORIES = ['Blood work', 'Semen analysis', 'Imaging / ultrasound', 'Prescription', 'Doctor notes', 'Insurance', 'Phone bill', 'Electricity bill', 'Water bill', 'Other']
 
 const t = (phase: Phase, text: string): Omit<TaskItem, 'id' | 'done'> => ({ phase, text })
 
