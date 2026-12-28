@@ -130,3 +130,5 @@ button.pill.off { opacity: .4; }
 .doc-details button { justify-self: start; }
 .doc-preview { overflow-wrap: anywhere; }
 .doc-result { margin-top: 16px; }
+.charges .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.charges tfoot th { border-top: 2px solid #e4dfd9; }

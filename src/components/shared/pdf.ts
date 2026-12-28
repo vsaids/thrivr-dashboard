@@ -1,7 +1,24 @@
+import type { PDFPageProxy } from 'pdfjs-dist'
 import { describeText } from '../../domain/documentDetails'
 import type { DocDetails, Kind } from '../../domain/data'
 
 export const isPdf = (f: { type: string; name: string }) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+
+// Rebuilds visual lines from item positions, so each table row becomes one line
+function pageLines(items: Awaited<ReturnType<PDFPageProxy['getTextContent']>>['items']): string {
+  const rows: { y: number; parts: { x: number; s: string }[] }[] = []
+  for (const it of items) {
+    if (!('str' in it) || !it.str.trim()) continue
+    const [x, y] = [it.transform[4], it.transform[5]]
+    const row = rows.find((r) => Math.abs(r.y - y) <= 2)
+    if (row) row.parts.push({ x, s: it.str })
+    else rows.push({ y, parts: [{ x, s: it.str }] })
+  }
+  return rows
+    .sort((a, b) => b.y - a.y)
+    .map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => p.s.trim()).join(' '))
+    .join('\n')
+}
 
 async function pdfText(file: Blob): Promise<string> {
   const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
@@ -11,8 +28,7 @@ async function pdfText(file: Blob): Promise<string> {
   try {
     const pages: string[] = []
     for (let i = 1; i <= doc.numPages; i++) {
-      const { items } = await (await doc.getPage(i)).getTextContent()
-      pages.push(items.map((it) => ('str' in it ? it.str + (it.hasEOL ? '\n' : ' ') : '')).join(''))
+      pages.push(pageLines((await (await doc.getPage(i)).getTextContent()).items))
     }
     return pages.join('\n')
   } finally {

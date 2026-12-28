@@ -41,6 +41,11 @@ export interface DocDetails {
   kind: DocKind
   fields: { label: string; value: string }[]
   labs: { marker: string; value: number }[]
+  // Lines from a bill that contain a $ amount; a row can have several amounts (e.g. plans, equipment, total)
+  charges?: { label: string; amounts: string[] }[]
+  // Per-line table from a phone bill summary; values follow lineColumns, '' when not shown
+  lineColumns?: string[]
+  phoneLines?: { line: string; type?: string; values: string[] }[]
   noText?: boolean
   preview?: string
   labsAdded?: boolean
@@ -96,6 +101,8 @@ export interface AppData {
   labs: LabResult[]
   docs: DocMeta[]
   tasks: TaskItem[]
+  // Names for phone numbers on carrier bills, keyed by number
+  phoneNames?: Record<string, string>
 }
 
 export const SYMPTOMS = [

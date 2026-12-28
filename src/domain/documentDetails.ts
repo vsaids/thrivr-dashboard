@@ -61,6 +61,74 @@ function billFields(text: string, kind: DocKind): DocDetails['fields'] {
   return fields
 }
 
+const CHARGE = /\(\s?\$\s?\d{1,3}(?:,\d{3})*\.\d{2}\s?\)|[-–]?\s?\$\s?\d{1,3}(?:,\d{3})*\.\d{2}(?:\s?CR\b)?/g
+
+// Every line with a $ amount. A line with no words (amounts printed in their own column) takes the label of the line above.
+export function chargeLines(text: string): NonNullable<DocDetails['charges']> {
+  const rows: NonNullable<DocDetails['charges']> = []
+  const seen = new Set<string>()
+  let lastLabel = ''
+  for (const line of text.split('\n')) {
+    const amounts = (line.match(CHARGE) ?? []).map((a) => a.replace(/\s+/g, '').replace('–', '-'))
+    const label = line.replace(CHARGE, ' ').replace(/\s+/g, ' ').trim()
+    if (!amounts.length) {
+      if (/[a-z]/i.test(label)) lastLabel = label
+      continue
+    }
+    const row = { label: /[a-z0-9]/i.test(label) ? label : lastLabel, amounts }
+    const key = `${row.label}|${amounts.join()}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push(row)
+    if (rows.length >= 300) break
+  }
+  return rows
+}
+
+// Column headers in a carrier's per-line summary table, matched in the order they appear on the line
+const LINE_COLUMNS: [RegExp, string][] = [
+  [/\bplans?\b/i, 'Plan'],
+  [/\bequipment\b|\bdevices?\b/i, 'Device payment'],
+  [/\bservices\b/i, 'Services'],
+  [/\bone-?\s?time\b/i, 'One-time charges'],
+  [/\btax(?:es)?\b|\bfees\b/i, 'Taxes & fees'],
+  [/\btotal\b/i, 'Total'],
+]
+const DEFAULT_LINE_COLUMNS = ['Plan', 'Device payment', 'Services', 'One-time charges', 'Total']
+const PHONE = String.raw`\(?\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}`
+const CELL = /[-–]?\$\s?\d{1,3}(?:,\d{3})*\.\d{2}|(?<=^|\s)[-–](?=\s|$)/g
+
+// The bill summary's per-line table: "Account", "Totals" and one row per phone number
+export function phoneLineTable(text: string): Pick<DocDetails, 'lineColumns' | 'phoneLines'> {
+  let columns = DEFAULT_LINE_COLUMNS
+  const header = text.split('\n').find((l) => LINE_COLUMNS.filter(([re]) => re.test(l)).length >= 3)
+  if (header) {
+    columns = LINE_COLUMNS
+      .map(([re, name]) => ({ name, at: header.search(re) }))
+      .filter((c) => c.at >= 0)
+      .sort((a, b) => a.at - b.at)
+      .map((c) => c.name)
+  }
+  const rows = new Map<string, NonNullable<DocDetails['phoneLines']>[number]>()
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    const m = line.match(new RegExp(String.raw`^(${PHONE}|Account|Totals?)\b(.*)$`, 'i'))
+    if (!m) continue
+    const cells = m[2].match(CELL) ?? []
+    if (cells.length < 2) continue
+    const key = /^totals?$/i.test(m[1]) ? 'Totals' : /^account$/i.test(m[1]) ? 'Account' : m[1].replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3')
+    // The summary comes first in the bill; later pages repeat numbers with other amounts
+    if (rows.has(key)) continue
+    const type = m[2].slice(0, m[2].search(CELL)).trim()
+    const values = cells.map((c) => (/^[-–]$/.test(c) ? '' : c.replace(/\s/g, '').replace('–', '-')))
+    // Align right so a missing leading column doesn't shift the Total
+    const aligned = [...Array(Math.max(0, columns.length - values.length)).fill(''), ...values].slice(-columns.length)
+    rows.set(key, { line: key, ...(type ? { type } : {}), values: aligned })
+  }
+  if (![...rows.keys()].some((k) => k.startsWith('('))) return {}
+  return { lineColumns: columns, phoneLines: [...rows.values()] }
+}
+
 export function detectDocKind(text: string, labCount: number): DocKind {
   const t = text.toLowerCase()
   if (/\b(t-?\s?mobile|verizon|at&t)\b/.test(t)) return 'phone'
@@ -76,6 +144,8 @@ export function describeText(text: string, kind: Kind): DocDetails {
   const docKind = detectDocKind(text, labs.length)
   if (docKind === 'lab') return { kind: 'lab', fields: [], labs }
   const fields = billFields(text, docKind)
+  const charges = docKind === 'other' ? [] : chargeLines(text)
+  const lineTable = docKind === 'phone' ? phoneLineTable(text) : {}
   const preview = docKind === 'other' && !fields.length ? text.replace(/\s+/g, ' ').trim().slice(0, 300) : undefined
-  return { kind: docKind, fields, labs: [], ...(preview ? { preview } : {}) }
+  return { kind: docKind, fields, labs: [], ...lineTable, ...(charges.length ? { charges } : {}), ...(preview ? { preview } : {}) }
 }
