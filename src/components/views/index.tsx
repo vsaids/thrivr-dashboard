@@ -385,7 +385,7 @@ export function Settings({ data, update, replace }: P & { replace: (d: AppData) 
   const exportJson = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-    a.download = `health-tracker-backup-${today()}.json`
+    a.download = `thrivr-backup-${today()}.json`
     a.click()
   }
   const importJson = async (f?: File) => {

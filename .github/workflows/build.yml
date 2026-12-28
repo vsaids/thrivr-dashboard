@@ -32,6 +32,6 @@ jobs:
       - name: Upload frontend artifact
         uses: actions/upload-artifact@v4
         with:
-          name: health-tracker-frontend
+          name: thrivr-frontend
           path: dist/
           if-no-files-found: error

@@ -35,7 +35,7 @@ export function AuthScreen({ onDone }: { onDone: () => void }) {
           <Stack component="form" onSubmit={submit} spacing={2.25}>
             <Avatar sx={{ width: 48, height: 48, bgcolor: 'primary.main' }}><FavoriteRounded /></Avatar>
             <Box>
-              <Typography variant="h5" component="h1">Health Tracker</Typography>
+              <Typography variant="h5" component="h1">Thrivr</Typography>
               <Typography color="text.secondary" sx={{ mt: 0.5 }}>
                 {mode === 'signIn' ? 'Sign in to your personal health space.' : 'Create an account to get started.'}
               </Typography>

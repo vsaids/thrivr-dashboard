@@ -1,6 +1,6 @@
-# Health Tracker
+# Thrivr
 
-Health Tracker manages daily logs, lab results, documents, checklists, calendar events, and general health insights. Each user signs in with their own account and sees only their own data. It runs on the AWS Amplify backend (managed Postgres, auth and data API).
+Thrivr brings health, lifestyle and budget together. It manages daily logs, lab results, documents, checklists, calendar events, and general health insights. Each user signs in with their own account and sees only their own data. It runs on the AWS Amplify backend (managed Postgres, auth and data API).
 
 The app's insights are general information only—not medical advice or a substitute for care from a qualified health professional.
 
@@ -77,4 +77,4 @@ amplify.jsonc  App name, build settings and auth settings
 
 ## CI
 
-The GitHub Actions workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies from the public npm registry, runs `npm run build`, and uploads `dist/` as the `health-tracker-frontend` artifact; it does not deploy the app.
+The GitHub Actions workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies from the public npm registry, runs `npm run build`, and uploads `dist/` as the `thrivr-frontend` artifact; it does not deploy the app.

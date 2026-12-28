@@ -1,5 +1,5 @@
 {
-  "name": "healthtracker",
+  "name": "thrivr",
   "deploy": {
     "install": "npm install",
     "build": "npm run build:amplify",

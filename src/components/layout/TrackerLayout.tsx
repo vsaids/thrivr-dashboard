@@ -67,8 +67,8 @@ export function TrackerLayout({ storageDescription, username, email, isAdmin, on
           <FavoriteRounded fontSize="small" />
         </Avatar>
         <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.2 }}>Health Tracker</Typography>
-          <Typography variant="caption" color="text.secondary">Your personal health space</Typography>
+          <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1.2 }}>Thrivr</Typography>
+          <Typography variant="caption" color="text.secondary">Health, lifestyle and budget in one place</Typography>
         </Box>
       </Box>
       <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, letterSpacing: '0.1em' }}>
