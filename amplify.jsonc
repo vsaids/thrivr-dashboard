@@ -7,7 +7,7 @@
   },
   "backend": {
     "auth": {
-      "appName": "Health Tracker",
+      "appName": "Thrivr",
       "emailAndPassword": { "enabled": true }
     }
   }
