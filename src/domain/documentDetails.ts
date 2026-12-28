@@ -96,37 +96,120 @@ const LINE_COLUMNS: [RegExp, string][] = [
 ]
 const DEFAULT_LINE_COLUMNS = ['Plan', 'Device payment', 'Services', 'One-time charges', 'Total']
 const PHONE = String.raw`\(?\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}`
+const formatPhone = (s: string) => s.replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3')
 const CELL = /[-–]?\$\s?\d{1,3}(?:,\d{3})*\.\d{2}|(?<=^|\s)[-–](?=\s|$)/g
 
-// The bill summary's per-line table: "Account", "Totals" and one row per phone number
-export function phoneLineTable(text: string): Pick<DocDetails, 'lineColumns' | 'phoneLines'> {
-  let columns = DEFAULT_LINE_COLUMNS
-  const header = text.split('\n').find((l) => LINE_COLUMNS.filter(([re]) => re.test(l)).length >= 3)
-  if (header) {
-    columns = LINE_COLUMNS
-      .map(([re, name]) => ({ name, at: header.search(re) }))
-      .filter((c) => c.at >= 0)
-      .sort((a, b) => a.at - b.at)
-      .map((c) => c.name)
+type Column = { name: string; start: number; end: number }
+
+// Finds the header row (3+ column names) and each column's character span; names split over two lines are looked up nearby
+function headerColumns(lines: string[]): { at: number; columns: Column[] } | undefined {
+  const at = lines.findIndex((l) => LINE_COLUMNS.filter(([re]) => re.test(l)).length >= 3)
+  if (at < 0) return undefined
+  const nearby = [at, at - 1, at + 1, at - 2, at + 2].filter((i) => i >= 0 && i < lines.length)
+  const columns: Column[] = []
+  for (const [re, name] of LINE_COLUMNS) {
+    for (const i of nearby) {
+      const m = re.exec(lines[i])
+      if (!m) continue
+      // Extend to the rest of the header word group, e.g. "ONE-TIME CHARGES"
+      const rest = lines[i].slice(m.index).match(/^\S+(?: \S+)*/)?.[0] ?? m[0]
+      columns.push({ name, start: m.index, end: m.index + rest.length })
+      break
+    }
   }
+  return { at, columns: columns.sort((x, y) => x.start - y.start) }
+}
+
+// Puts each cell under the header nearest to it; falls back to right-aligning when positions aren't known
+function placeCells(cells: { value: string; start: number; end: number }[], columns: Column[], positioned: boolean): string[] {
+  const out: string[] = columns.map(() => '')
+  if (!positioned) {
+    const values = cells.map((c) => c.value).slice(-columns.length)
+    values.forEach((v, i) => { out[columns.length - values.length + i] = v })
+    return out
+  }
+  const taken = new Set<number>()
+  for (const c of cells) {
+    const mid = (c.start + c.end) / 2
+    const ranked = columns
+      .map((col, i) => ({ i, d: mid < col.start ? col.start - mid : mid > col.end ? mid - col.end : 0, c: Math.abs(mid - (col.start + col.end) / 2) }))
+      .sort((x, y) => x.d - y.d || x.c - y.c)
+    const pick = ranked.find((r) => !taken.has(r.i))
+    if (!pick) continue
+    taken.add(pick.i)
+    out[pick.i] = c.value
+  }
+  return out
+}
+
+// The bill summary's per-line table: "Account", "Totals" and one row per phone number.
+// Pass layout text (items placed at their x positions) so blank cells don't shift amounts into the wrong column.
+export function phoneLineTable(text: string, layout?: string): Pick<DocDetails, 'lineColumns' | 'phoneLines'> {
+  const lines = (layout ?? text).split('\n')
+  const header = layout ? headerColumns(lines) : undefined
+  const columns: Column[] = header?.columns.length
+    ? header.columns
+    : (() => {
+      const h = headerColumns(text.split('\n'))
+      return (h?.columns.length ? h.columns.map((c) => c.name) : DEFAULT_LINE_COLUMNS).map((name) => ({ name, start: 0, end: 0 }))
+    })()
+  const positioned = !!header?.columns.length
   const rows = new Map<string, NonNullable<DocDetails['phoneLines']>[number]>()
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    const m = line.match(new RegExp(String.raw`^(${PHONE}|Account|Totals?)\b(.*)$`, 'i'))
+  for (const [n, line] of lines.entries()) {
+    if (header && n <= header.at) continue
+    const m = line.match(new RegExp(String.raw`^(\s*)(${PHONE}|Account|Totals?)\b(.*)$`, 'i'))
     if (!m) continue
-    const cells = m[2].match(CELL) ?? []
-    if (cells.length < 2) continue
-    const key = /^totals?$/i.test(m[1]) ? 'Totals' : /^account$/i.test(m[1]) ? 'Account' : m[1].replace(/\D/g, '').replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3')
+    const offset = m[1].length + m[2].length
+    const cells = [...m[3].matchAll(CELL)].map((c) => ({
+      value: /^[-–]$/.test(c[0]) ? '' : c[0].replace(/\s/g, '').replace('–', '-'),
+      start: offset + c.index,
+      end: offset + c.index + c[0].length,
+    }))
+    if (cells.length < (positioned ? 1 : 2)) continue
+    const key = /^totals?$/i.test(m[2]) ? 'Totals' : /^account$/i.test(m[2]) ? 'Account' : formatPhone(m[2])
     // The summary comes first in the bill; later pages repeat numbers with other amounts
     if (rows.has(key)) continue
-    const type = m[2].slice(0, m[2].search(CELL)).trim()
-    const values = cells.map((c) => (/^[-–]$/.test(c) ? '' : c.replace(/\s/g, '').replace('–', '-')))
-    // Align right so a missing leading column doesn't shift the Total
-    const aligned = [...Array(Math.max(0, columns.length - values.length)).fill(''), ...values].slice(-columns.length)
-    rows.set(key, { line: key, ...(type ? { type } : {}), values: aligned })
+    const type = m[3].slice(0, m[3].search(CELL)).replace(/\s+/g, ' ').trim()
+    // "Total due", "Account number" etc. aren't table rows
+    if (!m[2].startsWith('(') && !/^\d/.test(m[2]) && type) continue
+    rows.set(key, { line: key, ...(type ? { type } : {}), values: placeCells(cells, columns, positioned) })
   }
   if (![...rows.keys()].some((k) => k.startsWith('('))) return {}
-  return { lineColumns: columns, phoneLines: [...rows.values()] }
+  return { lineColumns: columns.map((c) => c.name), phoneLines: [...rows.values()] }
+}
+
+export function detectBillType(text: string, name = ''): 'summary' | 'detail' {
+  if (/detail/i.test(name)) return 'detail'
+  if (/summary/i.test(name)) return 'summary'
+  return /detailed charges|detailed bill|itemized/i.test(text) ? 'detail' : 'summary'
+}
+
+// Itemized charges from a detailed bill, grouped under the phone number (or Account) section they appear in
+export function phoneLineItems(text: string): NonNullable<DocDetails['lineItems']> {
+  const start = text.search(/detailed charges/i)
+  const items: NonNullable<DocDetails['lineItems']> = []
+  let section = 'Account'
+  let lastLabel = ''
+  for (const raw of (start >= 0 ? text.slice(start) : text).split('\n')) {
+    const line = raw.trim()
+    const head = line.match(new RegExp(String.raw`^(${PHONE}|Account)\b`, 'i'))
+    if (head) {
+      // A section header; its amounts are the section's totals, already in the summary
+      section = /^account$/i.test(head[1]) ? 'Account' : formatPhone(head[1])
+      lastLabel = ''
+      continue
+    }
+    const amounts = (line.match(CHARGE) ?? []).map((a) => a.replace(/\s+/g, '').replace('–', '-'))
+    const label = line.replace(CHARGE, ' ').replace(/\s+/g, ' ').trim()
+    if (!amounts.length) {
+      if (/[a-z]/i.test(label)) lastLabel = label
+      continue
+    }
+    if (/^totals?\b|amount due|total due|balance/i.test(label)) continue
+    items.push({ line: section, label: /[a-z0-9]/i.test(label) ? label : lastLabel, amount: amounts[amounts.length - 1] })
+    if (items.length >= 500) break
+  }
+  return items
 }
 
 export function detectDocKind(text: string, labCount: number): DocKind {
@@ -138,14 +221,16 @@ export function detectDocKind(text: string, labCount: number): DocKind {
   return 'other'
 }
 
-export function describeText(text: string, kind: Kind): DocDetails {
+export function describeText(text: string, kind: Kind, name = '', layout?: string): DocDetails {
   if (!text.trim()) return { kind: 'other', fields: [], labs: [], noText: true }
   const labs = findLabValues(text, kind)
   const docKind = detectDocKind(text, labs.length)
   if (docKind === 'lab') return { kind: 'lab', fields: [], labs }
   const fields = billFields(text, docKind)
   const charges = docKind === 'other' ? [] : chargeLines(text)
-  const lineTable = docKind === 'phone' ? phoneLineTable(text) : {}
+  const billType = docKind === 'phone' ? detectBillType(text, name) : undefined
+  const lineTable = docKind === 'phone' ? phoneLineTable(text, layout) : {}
+  const lineItems = billType === 'detail' ? phoneLineItems(text) : []
   const preview = docKind === 'other' && !fields.length ? text.replace(/\s+/g, ' ').trim().slice(0, 300) : undefined
-  return { kind: docKind, fields, labs: [], ...lineTable, ...(charges.length ? { charges } : {}), ...(preview ? { preview } : {}) }
+  return { kind: docKind, fields, labs: [], ...(billType ? { billType } : {}), ...lineTable, ...(lineItems.length ? { lineItems } : {}), ...(charges.length ? { charges } : {}), ...(preview ? { preview } : {}) }
 }

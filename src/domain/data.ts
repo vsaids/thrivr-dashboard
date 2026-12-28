@@ -46,6 +46,9 @@ export interface DocDetails {
   // Per-line table from a phone bill summary; values follow lineColumns, '' when not shown
   lineColumns?: string[]
   phoneLines?: { line: string; type?: string; values: string[] }[]
+  // Phone bills come as a summary PDF or a detailed PDF with itemized charges per line
+  billType?: 'summary' | 'detail'
+  lineItems?: { line: string; label: string; amount: string }[]
   noText?: boolean
   preview?: string
   labsAdded?: boolean

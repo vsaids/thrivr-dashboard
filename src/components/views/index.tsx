@@ -350,51 +350,83 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
   const [person, setPerson] = useState('all')
   const names = data.phoneNames ?? {}
   const nameOf = (line: string) => (line === 'Account' ? 'Account (shared)' : names[line] || line)
-  const withLines = bills.filter((b) => b.details?.phoneLines?.length)
-  const missing = bills.filter((b) => !b.details?.phoneLines?.length && isPdf(b) && !b.details?.noText)
-  const numbers = [...new Set(withLines.flatMap((b) => b.details!.phoneLines!.map((l) => l.line)))].filter((l) => l.startsWith('('))
-  const latestCount = withLines[0]?.details!.phoneLines!.filter((l) => l.line.startsWith('(')).length ?? 0
-  const columns = LINE_COLUMN_ORDER.filter((c) => withLines.some((b) => b.details!.lineColumns?.includes(c)))
-  const rows = withLines
-    .filter((b) => month === 'all' || b.id === month)
-    .flatMap((b) => b.details!.phoneLines!
-      .filter((l) => l.line !== 'Totals' && (person === 'all' || l.line === person))
-      .map((l) => ({ bill: b, l, values: columns.map((c) => l.values[b.details!.lineColumns!.indexOf(c)] ?? '') })))
-  const totals = columns.map((_, i) => rows.reduce((sum, r) => sum + money(r.values[i]), 0))
+  const summaries = bills.filter((b) => b.details?.billType !== 'detail' && b.details?.phoneLines?.length)
+  const details = bills.filter((b) => b.details?.billType === 'detail' && b.details?.lineItems?.length)
+  const missing = bills.filter((b) => !b.details?.billType && isPdf(b) && !b.details?.noText)
+  const numbers = [...new Set([
+    ...summaries.flatMap((b) => b.details!.phoneLines!.map((l) => l.line)),
+    ...details.flatMap((b) => b.details!.lineItems!.map((l) => l.line)),
+  ])].filter((l) => l.startsWith('('))
+  const months = [...new Set([...summaries, ...details].sort((a, b) => b.date.localeCompare(a.date)).map((b) => monthOf(b.date)))]
+  const inMonth = (b: DocMeta) => month === 'all' || monthOf(b.date) === month
+  const forPerson = (line: string) => person === 'all' || line === person
+  const latestCount = summaries[0]?.details!.phoneLines!.filter((l) => l.line.startsWith('(')).length
+
+  const columns = LINE_COLUMN_ORDER.filter((c) => summaries.some((b) => b.details!.lineColumns?.includes(c)))
+  const summaryRows = summaries.filter(inMonth).flatMap((b) => b.details!.phoneLines!
+    .filter((l) => l.line !== 'Totals' && forPerson(l.line))
+    .map((l) => ({ bill: b, l, values: columns.map((c) => l.values[b.details!.lineColumns!.indexOf(c)] ?? '') })))
+  const summaryTotals = columns.map((_, i) => summaryRows.reduce((sum, r) => sum + money(r.values[i]), 0))
+  const detailRows = details.filter(inMonth).flatMap((b) => b.details!.lineItems!.filter((i) => forPerson(i.line)).map((i) => ({ bill: b, i })))
+  const detailTotal = detailRows.reduce((sum, r) => sum + money(r.i.amount), 0)
   const rename = (line: string, name: string) => update((d) => ({ ...d, phoneNames: { ...d.phoneNames, [line]: name } }))
+  const filtered = month !== 'all' || person !== 'all' ? ' for this selection' : ' yet'
 
   return (
-    <section className="card">
-      <h2>People on the account</h2>
-      {missing.length > 0 && (
+    <>
+      <section className="card">
+        <h2>People on the account</h2>
         <p className="muted">
-          {missing.length} bill{missing.length === 1 ? ' was' : 's were'} uploaded before per-person details were read.{' '}
-          <button onClick={() => reread(missing)} disabled={reading}>{reading ? 'Reading…' : 'Read again'}</button>
+          {missing.length > 0 ? `${missing.length} bill${missing.length === 1 ? ' was' : 's were'} uploaded before per-person details were read. ` : 'Reading improves over time; read your bills again to pick up fixes. '}
+          <button onClick={() => reread(bills.filter((b) => isPdf(b)))} disabled={reading}>{reading ? 'Reading…' : 'Read all bills again'}</button>
         </p>
+        {!numbers.length ? <p className="muted">No phone lines found in your bills yet.</p> : (
+          <>
+            {latestCount !== undefined && <p><b>{latestCount}</b> line{latestCount === 1 ? '' : 's'} on the latest summary bill ({monthOf(summaries[0].date)}).</p>}
+            <div className="grid">
+              {numbers.map((n) => (
+                <label key={n}>{n}<input value={names[n] ?? ''} placeholder="Name" onChange={(e) => rename(n, e.target.value)} /></label>
+              ))}
+            </div>
+            <div className="grid">
+              <label>Month<select value={month} onChange={(e) => setMonth(e.target.value)}>
+                <option value="all">All months</option>
+                {months.map((m) => <option key={m}>{m}</option>)}
+              </select></label>
+              <label>Person<select value={person} onChange={(e) => setPerson(e.target.value)}>
+                <option value="all">Everyone</option>
+                <option value="Account">Account (shared)</option>
+                {numbers.map((n) => <option key={n} value={n}>{nameOf(n)}</option>)}
+              </select></label>
+            </div>
+          </>
+        )}
+      </section>
+      {person !== 'all' && (summaryRows.length > 0 || detailRows.length > 0) && (
+        <section className="card">
+          <h2>{nameOf(person)}</h2>
+          <div className="doc-details">
+            <dl>
+              {person !== 'Account' && <><dt>Number</dt><dd>{person}</dd></>}
+              {summaryRows[0]?.l.type && <><dt>Line type</dt><dd>{summaryRows[0].l.type}</dd></>}
+              <dt>Months</dt><dd>{month === 'all' ? `${new Set([...summaryRows, ...detailRows].map((r) => monthOf(r.bill.date))).size} (all uploaded)` : month}</dd>
+              {columns.map((c, i) => summaryTotals[i] !== 0 && <Fragment key={c}><dt>{c}</dt><dd>{fmtMoney(summaryTotals[i])}</dd></Fragment>)}
+              {summaryRows.length > 1 && columns.includes('Total') && (
+                <><dt>Average per month</dt><dd>{fmtMoney(summaryTotals[columns.indexOf('Total')] / summaryRows.length)}</dd></>
+              )}
+              {detailRows.length > 0 && <><dt>Itemized charges</dt><dd>{detailRows.length} totaling {fmtMoney(detailTotal)}</dd></>}
+            </dl>
+          </div>
+        </section>
       )}
-      {!withLines.length ? <p className="muted">No per-line summary found in your bills yet.</p> : (
-        <>
-          <p><b>{latestCount}</b> line{latestCount === 1 ? '' : 's'} on the latest bill ({monthOf(withLines[0].date)}).</p>
-          <div className="grid">
-            {numbers.map((n) => (
-              <label key={n}>{n}<input value={names[n] ?? ''} placeholder="Name" onChange={(e) => rename(n, e.target.value)} /></label>
-            ))}
-          </div>
-          <div className="grid">
-            <label>Month<select value={month} onChange={(e) => setMonth(e.target.value)}>
-              <option value="all">All months</option>
-              {withLines.map((b) => <option key={b.id} value={b.id}>{monthOf(b.date)}</option>)}
-            </select></label>
-            <label>Person<select value={person} onChange={(e) => setPerson(e.target.value)}>
-              <option value="all">Everyone</option>
-              <option value="Account">Account (shared)</option>
-              {numbers.map((n) => <option key={n} value={n}>{nameOf(n)}</option>)}
-            </select></label>
-          </div>
+      <section className="card">
+        <h2>Summary</h2>
+        <p className="muted">From summary bills: each person's totals per month.</p>
+        {!summaryRows.length ? <p className="muted">No summary bill data{filtered}.</p> : (
           <table className="charges">
             <thead><tr><th>Month</th><th>Person</th><th>Type</th>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
-              {rows.map(({ bill, l, values }) => (
+              {summaryRows.map(({ bill, l, values }) => (
                 <tr key={`${bill.id}-${l.line}`}>
                   <td>{monthOf(bill.date)}</td>
                   <td>{nameOf(l.line)}{names[l.line] && <div className="muted">{l.line}</div>}</td>
@@ -403,14 +435,33 @@ function CarrierPeople({ bills, data, update, reread, reading }: P & { bills: Do
                 </tr>
               ))}
             </tbody>
-            {rows.length > 1 && (
-              <tfoot><tr><th colSpan={3}>Total</th>{totals.map((t, i) => <th key={i} className="money">{fmtMoney(t)}</th>)}</tr></tfoot>
+            {summaryRows.length > 1 && (
+              <tfoot><tr><th colSpan={3}>Total</th>{summaryTotals.map((t, i) => <th key={i} className="money">{fmtMoney(t)}</th>)}</tr></tfoot>
             )}
           </table>
-          <p className="muted">Read from the per-line summary on each bill. Check against the PDF.</p>
-        </>
-      )}
-    </section>
+        )}
+      </section>
+      <section className="card">
+        <h2>Detail</h2>
+        <p className="muted">From detailed bills: every itemized charge per person.</p>
+        {!detailRows.length ? <p className="muted">No detailed bill data{filtered}.</p> : (
+          <table className="charges">
+            <thead><tr><th>Month</th><th>Person</th><th>Charge</th><th>Amount</th></tr></thead>
+            <tbody>
+              {detailRows.map(({ bill, i }, n) => (
+                <tr key={`${bill.id}-${n}`}>
+                  <td>{monthOf(bill.date)}</td>
+                  <td>{nameOf(i.line)}</td>
+                  <td>{i.label || '—'}</td>
+                  <td className="money">{i.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+            {detailRows.length > 1 && <tfoot><tr><th colSpan={3}>Total</th><th className="money">{fmtMoney(detailTotal)}</th></tr></tfoot>}
+          </table>
+        )}
+      </section>
+    </>
   )
 }
 
@@ -419,9 +470,7 @@ export function Carrier({ data, update, saveFile, loadFile }: P & Pick<DocumentS
     .filter((d) => d.category === PHONE_BILL || d.details?.kind === 'phone')
     .sort((a, b) => b.date.localeCompare(a.date))
   const field = (d: DocMeta, label: string) => d.details?.fields.find((f) => f.label === label)?.value ?? '—'
-  const [selected, setSelected] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
-  const current = bills.find((b) => b.id === selected) ?? bills[0]
   // For bills uploaded before charges and per-line details were read
   const reread = async (docs: DocMeta[]) => {
     setReading(true)
@@ -448,21 +497,18 @@ export function Carrier({ data, update, saveFile, loadFile }: P & Pick<DocumentS
         fixedCategory={PHONE_BILL}
         hideCharges
         title="Upload T-Mobile bill"
-        intro="Upload your T-Mobile PDF bills. The amount due, due date, billing period and each line's charges are read automatically."
+        intro='Upload T-Mobile summary or detailed PDF bills. Summary bills fill the Summary table, detailed bills fill the Detail table. Include "summary" or "detail" in the file name to be sure.'
       />
       <section className="card">
         <h2>T-Mobile bills</h2>
         {bills.length ? (
           <table>
-            <thead><tr><th>Bill date</th><th>Billing period</th><th>Amount due</th><th>Due date</th><th /></tr></thead>
+            <thead><tr><th>Bill date</th><th>Type</th><th>Billing period</th><th>Amount due</th><th>Due date</th><th /></tr></thead>
             <tbody>
               {bills.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.date}</td><td>{field(d, 'Billing period')}</td><td>{field(d, 'Amount due')}</td><td>{field(d, 'Due date')}</td>
-                  <td>
-                    <button className={current?.id === d.id ? 'on' : ''} onClick={() => setSelected(d.id)}>Charges</button>{' '}
-                    <button onClick={() => view(d.id)}>View</button>
-                  </td>
+                  <td>{d.date}</td><td>{d.details?.billType === 'detail' ? 'Detail' : d.details?.billType === 'summary' ? 'Summary' : '—'}</td><td>{field(d, 'Billing period')}</td><td>{field(d, 'Amount due')}</td><td>{field(d, 'Due date')}</td>
+                  <td><button onClick={() => view(d.id)}>View</button></td>
                 </tr>
               ))}
             </tbody>
@@ -470,22 +516,6 @@ export function Carrier({ data, update, saveFile, loadFile }: P & Pick<DocumentS
         ) : <p className="muted">No bills uploaded yet.</p>}
       </section>
       {bills.length > 0 && <CarrierPeople bills={bills} data={data} update={update} reread={reread} reading={reading} />}
-      {current && (
-        <section className="card">
-          <h2>Charges: {current.name}</h2>
-          <p className="muted">Every line in the bill with a $ amount. Check totals against the PDF.</p>
-          {current.details?.charges?.length
-            ? <ChargesTable charges={current.details.charges} />
-            : (
-              <>
-                <p className="muted">{current.details?.noText ? 'No selectable text found. This may be a scanned PDF.' : 'No charges read from this bill yet.'}</p>
-                {isPdf(current) && !current.details?.noText && (
-                  <button onClick={() => reread([current])} disabled={reading}>{reading ? 'Reading…' : 'Read charges'}</button>
-                )}
-              </>
-            )}
-        </section>
-      )}
     </>
   )
 }
