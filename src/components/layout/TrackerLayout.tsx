@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 const TABS = [
   ['Dashboard', '🏠'], ['Calendar', '📅'], ['Daily log', '📝'], ['Labs', '🧪'],
-  ['Documents', '📄'], ['Checklist', '✅'], ['Settings', '⚙️'],
+  ['Upload', '⬆️'], ['Documents', '📄'], ['Checklist', '✅'], ['Settings', '⚙️'],
 ] as const
 const ADMIN_TAB = ['Admin', '🛡️'] as const
 

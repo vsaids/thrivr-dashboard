@@ -118,6 +118,64 @@ export function Labs({ data, update }: P) {
   )
 }
 
+export function UploadDocument({ update, saveFile }: P & Pick<DocumentStorage, 'saveFile'>) {
+  const [category, setCategory] = useState(DOC_CATEGORIES[0])
+  const [date, setDate] = useState(today())
+  const [files, setFiles] = useState<File[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const addFiles = (incoming: FileList | null) => {
+    if (!incoming) return
+    setFiles(Array.from(incoming))
+    setMessage('')
+  }
+
+  const upload = async () => {
+    if (!files.length) return
+    setUploading(true)
+    setMessage('')
+    try {
+      const uploaded = []
+      for (const file of files) {
+        const id = uid()
+        await saveFile(id, file)
+        uploaded.push({ id, name: file.name, date, category, type: file.type, size: file.size })
+      }
+      update((d) => ({ ...d, docs: [...d.docs, ...uploaded] }))
+      setFiles([])
+      setMessage(`${uploaded.length} document${uploaded.length === 1 ? '' : 's'} uploaded.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Upload failed.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Upload document</h2>
+      <p className="muted">Add medical records, reports, prescriptions, or other health documents.</p>
+      <div className="grid">
+        <label>Category<select value={category} onChange={(e) => setCategory(e.target.value)}>{DOC_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <label>Document date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      </div>
+      <label
+        className={`upload-dropzone${files.length ? ' has-files' : ''}`}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files) }}
+      >
+        <input type="file" multiple onChange={(e) => addFiles(e.target.files)} />
+        <span className="upload-icon" aria-hidden="true">⬆</span>
+        <strong>{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Choose files or drag them here'}</strong>
+        <span className="muted">{files.length ? files.map((file) => file.name).join(', ') : 'Up to 8 MB per file'}</span>
+      </label>
+      {message && <p className={message.includes('failed') || message.includes('smaller') ? 'upload-error' : 'upload-success'}>{message}</p>}
+      <button onClick={upload} disabled={!files.length || uploading}>{uploading ? 'Uploading…' : 'Upload document'}</button>
+    </section>
+  )
+}
+
 export function Documents({ data, update, saveFile, loadFile, deleteFile }: P & DocumentStorage) {
   const [category, setCategory] = useState(DOC_CATEGORIES[0])
   const [date, setDate] = useState('2026-09-01')

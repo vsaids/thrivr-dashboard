@@ -5,7 +5,7 @@ import { loadCurrentUser, type CurrentUser } from './backend/session'
 import { useAppData } from './backend/store'
 import { AdminUsers } from './components/admin/AdminUsers'
 import { AuthScreen } from './components/auth/AuthScreen'
-import { Checklist, DailyLogView, Documents, Labs, Settings } from './components/views'
+import { Checklist, DailyLogView, Documents, Labs, Settings, UploadDocument } from './components/views'
 import { Dashboard } from './components/dashboard/Dashboard'
 import { CalendarView } from './components/calendar/CalendarView'
 import { TrackerLayout, type Tab } from './components/layout/TrackerLayout'
@@ -21,6 +21,7 @@ function Tracker({ tab }: { tab: Exclude<Tab, 'Admin'> }) {
       {tab === 'Calendar' && <CalendarView {...p} />}
       {tab === 'Daily log' && <DailyLogView {...p} />}
       {tab === 'Labs' && <Labs {...p} />}
+      {tab === 'Upload' && <UploadDocument {...p} saveFile={api.putFile} />}
       {tab === 'Documents' && <Documents {...p} saveFile={api.putFile} loadFile={api.getFile} deleteFile={api.deleteFile} />}
       {tab === 'Checklist' && <Checklist {...p} />}
       {tab === 'Settings' && <Settings {...p} replace={replace} />}

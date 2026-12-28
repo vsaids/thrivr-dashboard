@@ -83,3 +83,9 @@ button.pill.off { opacity: 0.35; }
 .gauge i { position: absolute; top: -4px; width: 4px; height: 18px; background: #222; border-radius: 2px; transform: translateX(-50%); }
 .gauge-labels { display: flex; justify-content: space-between; font-size: 11px; color: #777; margin-bottom: 8px; }
 .banner { background: #ffe3e3; color: #c92a2a; padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; }
+.upload-dropzone { min-height: 180px; border: 2px dashed #d6a0b3; border-radius: 10px; background: #fffafd; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; margin: 14px 0; cursor: pointer; }
+.upload-dropzone input { width: 100%; max-width: 360px; }
+.upload-dropzone.has-files { border-color: #c2255c; background: #fff7fa; }
+.upload-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fbe4ec; color: #c2255c; font-size: 20px; }
+.upload-success { color: #2b8a3e; }
+.upload-error { color: #c92a2a; }
