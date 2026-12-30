@@ -4,6 +4,7 @@ import { Button } from '@mui/material'
 import { INSIGHT_CATS, type InsightCat } from '../../domain/data'
 import { WIDGETS } from './widgetRegistry'
 import type { WidgetProps } from './widgets'
+import { PregnancyTimeline } from '../shared/PregnancyTimeline'
 
 export function Dashboard({ data, update }: WidgetProps) {
   const [editing, setEditing] = useState(false)
@@ -34,6 +35,7 @@ export function Dashboard({ data, update }: WidgetProps) {
           Customize
         </Button>
       </div>
+      <section className="card"><PregnancyTimeline data={data} /></section>
       {editing && (
         <section className="card">
           <div className="two-col">

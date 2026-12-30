@@ -10,12 +10,23 @@ export interface Profile {
   heightCm?: number
   targetWeightKg?: number
   cycleLengthDays?: number
+  startTryingDate?: string
+  plannedConceptionDate?: string
+  lastMenstrualPeriodDate?: string
 }
 
 export interface Medication {
   id: string
   name: string
   instructions: string
+}
+
+export interface PregnancyPlan2027 {
+  tryingDate?: string
+  weeklyExerciseMin?: number
+  targetWeightKg?: number
+  startingWeightKg?: number
+  createdOn: string
 }
 
 export interface DailyLog {
@@ -30,6 +41,7 @@ export interface DailyLog {
   energy?: number
   waterL?: number
   exerciseMin?: number
+  caloriesBurned?: number
   period?: boolean
   ejac?: number
   notes?: string
@@ -113,6 +125,7 @@ export interface AppData {
   config: DashboardConfig
   profile: Profile
   medications?: Medication[]
+  goals2027?: PregnancyPlan2027
   logs: DailyLog[]
   labs: LabResult[]
   docs: DocMeta[]

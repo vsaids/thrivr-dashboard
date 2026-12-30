@@ -30,9 +30,9 @@ for (const isAdmin of [false, true]) {
 }
 
 const groups: { tab: Tab; features: string[]; excluded: string[] }[] = [
-  { tab: 'LifeStyle', features: ['Daily log', 'Calendar', 'Checklist'], excluded: ['Labs', 'Carrier', 'Dashboard'] },
-  { tab: 'Health', features: ['Dashboard', 'Preparation', 'Labs', 'Documents', 'Upload'], excluded: ['Carrier', 'Daily log', 'Checklist'] },
-  { tab: 'Budget', features: ['Carrier', 'Documents', 'Upload'], excluded: ['Preparation', 'Labs', 'Daily log'] },
+  { tab: 'LifeStyle', features: ['Daily log', 'Calendar', 'Checklist'], excluded: ['Labs', 'Carrier', 'Dashboard', '2027 Goals'] },
+  { tab: 'Health', features: ['Dashboard', 'Preparation', '2027 Goals', 'Labs', 'Documents', 'Upload'], excluded: ['Carrier', 'Daily log', 'Checklist'] },
+  { tab: 'Budget', features: ['Carrier', 'Documents', 'Upload'], excluded: ['Preparation', 'Labs', 'Daily log', '2027 Goals'] },
 ]
 
 for (const { tab, features, excluded } of groups) {

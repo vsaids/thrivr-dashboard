@@ -1,6 +1,6 @@
 import type { WidgetDef } from './widgets'
 import {
-  BloodSugar, Bp, ChecklistWidget, Cycle, Ejaculation, Insights, LatestLabs, Sleep, Status, Supplements, Upcoming, Weight,
+  Activity, BloodSugar, Bp, ChecklistWidget, Cycle, Ejaculation, Insights, LatestLabs, Sleep, Status, Supplements, Upcoming, Weight,
 } from './widgets'
 
 export const WIDGETS: WidgetDef[] = [
@@ -9,6 +9,7 @@ export const WIDGETS: WidgetDef[] = [
   { id: 'upcoming', title: 'Upcoming milestones', render: (p) => <Upcoming {...p} /> },
   { id: 'checklist', title: 'Next checklist items', render: (p) => <ChecklistWidget {...p} /> },
   { id: 'weight', title: 'Weight', render: (p) => <Weight {...p} /> },
+  { id: 'activity', title: 'Workouts & calories burned', render: (p) => <Activity {...p} /> },
   { id: 'bp', title: 'Blood pressure', render: (p) => <Bp {...p} /> },
   { id: 'sleep', title: 'Sleep, mood & energy', render: (p) => <Sleep {...p} /> },
   { id: 'labs', title: 'Latest labs', render: (p) => <LatestLabs {...p} /> },

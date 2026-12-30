@@ -13,6 +13,7 @@ import {
   MenuRounded,
   PhoneIphoneRounded,
   ScienceRounded,
+  TrackChangesRounded,
   UploadFileRounded,
 } from '@mui/icons-material'
 import {
@@ -45,6 +46,7 @@ const TABS = [['Home', HomeRounded], ...GROUPS] as const
 const FEATURES = [
   ['Dashboard', DashboardRounded],
   ['Preparation', FavoriteRounded],
+  ['2027 Goals', TrackChangesRounded],
   ['Calendar', CalendarMonthRounded],
   ['Daily log', EditNoteRounded],
   ['Labs', ScienceRounded],
@@ -65,7 +67,7 @@ export type Tab = (typeof TABS)[number][0] | ContentTab
 
 const GROUP_FEATURES: Record<Group, readonly Feature[]> = {
   LifeStyle: ['Daily log', 'Calendar', 'Checklist'],
-  Health: ['Dashboard', 'Preparation', 'Labs', 'Documents', 'Upload'],
+  Health: ['Dashboard', 'Preparation', '2027 Goals', 'Labs', 'Documents', 'Upload'],
   Budget: ['Carrier', 'Documents', 'Upload'],
 }
 
@@ -75,6 +77,7 @@ const DESCRIPTIONS: Record<CardTab, string> = {
   Budget: 'Bills, carrier costs and financial documents.',
   Dashboard: 'Your health at a glance: trends and insights.',
   Preparation: 'Weight, nutrition, medications and fertile-window estimates.',
+  '2027 Goals': 'Pregnancy preparation targets, workout progress and a countdown.',
   Calendar: 'See your daily logs month by month.',
   'Daily log': 'Record symptoms, supplements and daily measurements.',
   Labs: 'Track lab results over time.',

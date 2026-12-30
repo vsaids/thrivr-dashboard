@@ -12,6 +12,7 @@ import { CalendarView } from './components/calendar/CalendarView'
 import { TrackerLayout, type ContentTab } from './components/layout/TrackerLayout'
 import { ProfileView } from './components/views/ProfileView'
 import { Preparation } from './components/views/Preparation'
+import { Goals2027 } from './components/views/Goals2027'
 import type { AppData } from './domain/data'
 
 function Tracker({ tab, data, error, update }: {
@@ -29,6 +30,7 @@ function Tracker({ tab, data, error, update }: {
       {tab === 'Daily log' && <DailyLogView {...p} />}
       {tab === 'Profile' && <ProfileView {...p} />}
       {tab === 'Preparation' && <Preparation {...p} />}
+      {tab === '2027 Goals' && <Goals2027 {...p} />}
       {tab === 'Labs' && <Labs {...p} />}
       {tab === 'Upload' && <UploadDocument {...p} saveFile={api.putFile} />}
       {tab === 'Documents' && <Documents {...p} saveFile={api.putFile} loadFile={api.getFile} deleteFile={api.deleteFile} />}

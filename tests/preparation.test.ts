@@ -113,13 +113,17 @@ test('pregnancy preparation does not display a weight-loss goal or fertile-windo
   assert.match(html, /do not pursue a weight-loss plan/)
 })
 
-test('profile editing omits weight goals, phase and target dates in every existing phase', () => {
+test('profile editing offers separate planning dates without bringing back weight goals or phase', () => {
   for (const phase of ['preconception', 'pregnancy', 'postpartum'] as const) {
     const data = defaultData()
     data.profile.phase = phase
+    data.profile.completed = true
     data.profile.targetWeightKg = 70
     const html = renderToStaticMarkup(createElement(ProfileView, { data, update: () => {} }))
-    assert.doesNotMatch(html, /Agreed weight goal|<label>Phase|Planned conception date|Due date|Delivery date|type="date"/)
+    assert.doesNotMatch(html, /Agreed weight goal|<label>Phase/)
+    assert.match(html, /Planned start of trying/)
+    assert.match(html, /Planned conception date/)
+    assert.match(html, /First day of last menstrual period/)
     assert.match(html, /Display name/)
     assert.match(html, /Sex for health tracking/)
     assert.match(html, /Height \(cm\)/)

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { MARKERS, rangeText, supplementsFor, type AppData } from '../../domain/data'
 import { bmiCategory, bmiOf, buildInsights, flagFor, glucoseCategory, hba1cCategory } from '../../domain/insights'
 import { CycleSummary } from '../views/Preparation'
+import { weeklyActivity } from '../../domain/goals2027'
+import { pregnancyTargetDate } from '../../domain/pregnancy'
 import { autoMilestones } from '../../domain/milestones'
 import { Trend } from '../shared/ui'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
@@ -21,14 +23,28 @@ export interface WidgetDef {
 
 const sortedLogs = (d: AppData) => [...d.logs].sort((a, b) => a.date.localeCompare(b.date))
 
+export function Activity({ data }: WidgetProps) {
+  const activity = weeklyActivity(data)
+  return <>
+    <div className="stats">
+      <div><b>{activity.todayExerciseMin ?? 'Not logged'}</b><span>workout minutes today</span></div>
+      <div><b>{activity.todayCaloriesBurned ?? 'Not logged'}</b><span>kcal burned today</span></div>
+      <div><b>{activity.exerciseMin}</b><span>workout minutes this week</span></div>
+      <div><b>{activity.caloriesBurned ?? 'Not logged'}</b><span>kcal burned this week</span></div>
+    </div>
+    <p className="muted">Record workout time and estimated calories burned in LifeStyle / Daily log. Weekly totals run from Monday through today.</p>
+  </>
+}
+
 export function Status({ data }: WidgetProps) {
   const { profile } = data
-  const days = Math.round((new Date(profile.targetDate).getTime() - Date.now()) / 864e5)
+  const targetDate = pregnancyTargetDate(data)
+  const days = Math.round((new Date(targetDate).getTime() - Date.now()) / 864e5)
   const age = new Date().getFullYear() - profile.birthYear
   let status: string
-  if (profile.phase === 'pregnancy') status = `Week ${Math.min(Math.max(40 - Math.round(days / 7), 0), 42)} of 40 · due ${profile.targetDate}`
+  if (profile.phase === 'pregnancy') status = `Week ${Math.min(Math.max(40 - Math.round(days / 7), 0), 42)} of 40 · due ${targetDate}`
   else if (profile.phase === 'postpartum') status = `${Math.max(Math.round(-days / 7), 0)} weeks postpartum`
-  else status = days > 0 ? `${days} days until target date (${profile.targetDate})` : 'Actively trying / planning'
+  else status = days > 0 ? `${days} days until planned date (${targetDate})` : 'Actively trying / planning'
   const tasks = data.tasks.filter((t) => t.phase === profile.phase)
   const done = tasks.filter((t) => t.done).length
   const lastW = [...data.logs].filter((l) => l.weightKg).sort((a, b) => b.date.localeCompare(a.date))[0]

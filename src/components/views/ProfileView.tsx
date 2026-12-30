@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { changeKind, today, type AppData, type Kind } from '../../domain/data'
 import { latestWeight } from '../../domain/preparation'
+import { validatePregnancyDates } from '../../domain/pregnancy'
 
 export function ProfileView({ data, update }: { data: AppData; update: (fn: (d: AppData) => AppData) => void }) {
   const [name, setName] = useState(data.profile.displayName ?? '')
@@ -10,6 +11,9 @@ export function ProfileView({ data, update }: { data: AppData; update: (fn: (d: 
   const [height, setHeight] = useState(String(data.profile.heightCm ?? ''))
   const [weight, setWeight] = useState(String(latestWeight(data)?.weightKg ?? ''))
   const [cycleLength, setCycleLength] = useState(String(data.profile.cycleLengthDays ?? ''))
+  const [startTryingDate, setStartTryingDate] = useState(data.profile.startTryingDate ?? data.goals2027?.tryingDate ?? '')
+  const [plannedConceptionDate, setPlannedConceptionDate] = useState(data.profile.plannedConceptionDate ?? '')
+  const [lastMenstrualPeriodDate, setLastMenstrualPeriodDate] = useState(data.profile.lastMenstrualPeriodDate ?? '')
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState('')
   const optional = (v: string) => v === '' ? undefined : Number(v)
@@ -23,6 +27,8 @@ export function ProfileView({ data, update }: { data: AppData; update: (fn: (d: 
       setError('Height and weight must be positive numbers.')
       return
     }
+    const dateError = validatePregnancyDates({ startTryingDate, plannedConceptionDate, lastMenstrualPeriodDate: kind === 'female' ? lastMenstrualPeriodDate : undefined })
+    if (dateError) { setError(dateError); return }
     const weightChanged = optional(weight) !== latestWeight(data)?.weightKg
     update((d) => {
       const next = changeKind(d, kind)
@@ -33,6 +39,8 @@ export function ProfileView({ data, update }: { data: AppData; update: (fn: (d: 
           ...d.profile, completed: true, displayName: name.trim(), birthYear: Number(birthYear),
           heightCm: optional(height),
           cycleLengthDays: optional(cycleLength),
+          startTryingDate, plannedConceptionDate,
+          ...(kind === 'female' ? { lastMenstrualPeriodDate } : {}),
         },
         logs: weightChanged && weight !== ''
           ? [...d.logs.filter((l) => l.date !== today()), { date: today(), symptoms: [], supplements: [], ...existing, weightKg: Number(weight) }].sort((a, b) => a.date.localeCompare(b.date))
@@ -56,6 +64,13 @@ export function ProfileView({ data, update }: { data: AppData; update: (fn: (d: 
           <label>Current weight (kg)<input type="number" min={0.1} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
           {kind === 'female' && data.profile.phase === 'preconception' && <label>Usual cycle length (days, optional)<input type="number" min={15} max={60} step={1} value={cycleLength} onChange={(e) => setCycleLength(e.target.value)} /></label>}
         </div>
+        <h3>Pregnancy planning dates</h3>
+        <div className="grid">
+          <label>Planned start of trying<input type="date" value={startTryingDate} onChange={(e) => setStartTryingDate(e.target.value)} /></label>
+          <label>Planned conception date<input type="date" value={plannedConceptionDate} onChange={(e) => setPlannedConceptionDate(e.target.value)} /></label>
+          {kind === 'female' && <label>First day of last menstrual period<input type="date" max={today()} value={lastMenstrualPeriodDate} onChange={(e) => setLastMenstrualPeriodDate(e.target.value)} /></label>}
+        </div>
+        <p className="muted">These are separate dates. Dashboard and Health / 2027 Goals show countdowns and delivery estimates from them. Dates do not confirm pregnancy; your clinician confirms the due date.</p>
         <p className="muted">Changing sex updates tracking options and the standard checklist; custom tasks and completed history are kept. A changed current weight is recorded in today's daily log. Clear or correct weight entries in Daily log.</p>
         <p className="muted">The app does not prescribe weight loss, calorie targets, or medication. Cycle length is used only until enough periods are logged.</p>
         <button type="submit">Save profile</button>

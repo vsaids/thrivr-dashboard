@@ -23,6 +23,7 @@ const num = (v: string) => (v === '' ? undefined : Number(v))
 
 export function DailyLogView({ data, update }: P) {
   const [date, setDate] = useState(today())
+  const [activityError, setActivityError] = useState('')
   const existing = data.logs.find((l) => l.date === date)
   const blank: DailyLog = { date, symptoms: [], supplements: [] }
   const log = existing ?? blank
@@ -36,7 +37,15 @@ export function DailyLogView({ data, update }: P) {
     save({ [k]: log[k].includes(v) ? log[k].filter((x) => x !== v) : [...log[k], v] })
   const field = (label: string, k: keyof DailyLog, step = '0.1') => (
     <label>{label}
-      <input type="number" step={step} value={(log[k] as number | undefined) ?? ''} onChange={(e) => save({ [k]: num(e.target.value) })} />
+      <input type="number" step={step} min={k === 'exerciseMin' || k === 'caloriesBurned' ? 0 : undefined} value={(log[k] as number | undefined) ?? ''} onChange={(e) => {
+        const value = num(e.target.value)
+        if ((k === 'exerciseMin' || k === 'caloriesBurned') && value !== undefined && (!Number.isFinite(value) || value < 0)) {
+          setActivityError('Workout minutes and calories burned must be zero or a positive number.')
+          return
+        }
+        setActivityError('')
+        save({ [k]: value })
+      }} />
     </label>
   )
   return (
@@ -52,10 +61,12 @@ export function DailyLogView({ data, update }: P) {
         {field('Sleep (hrs)', 'sleepHrs')}
         {field('Water (L)', 'waterL')}
         {field('Exercise (min)', 'exerciseMin', '1')}
+        {field('Calories burned (kcal)', 'caloriesBurned', '1')}
         <label>Mood (1-5)<input type="range" min={1} max={5} value={log.mood ?? 3} onChange={(e) => save({ mood: +e.target.value })} /> {log.mood ?? '-'}</label>
         <label>Energy (1-5)<input type="range" min={1} max={5} value={log.energy ?? 3} onChange={(e) => save({ energy: +e.target.value })} /> {log.energy ?? '-'}</label>
         {data.kind === 'male' && field('Ejaculations today', 'ejac', '1')}
       </div>
+      {activityError && <p role="alert">{activityError}</p>}
       {data.kind === 'female' && <label className="inline"><input type="checkbox" checked={!!log.period} onChange={(e) => save({ period: e.target.checked })} /> Period / bleeding today</label>}
       <h3>Supplements taken</h3>
       <div className="chips">{supplementsFor(data.kind).map((s) => <button key={s} className={log.supplements.includes(s) ? 'on' : ''} onClick={() => toggle('supplements', s)}>{s}</button>)}</div>

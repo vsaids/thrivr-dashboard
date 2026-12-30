@@ -1,4 +1,5 @@
 import type { AppData } from './data'
+import { pregnancyTargetDate, pregnancyTimeline } from './pregnancy'
 
 export interface Milestone {
   date: string
@@ -6,14 +7,14 @@ export interface Milestone {
 }
 
 const addDays = (iso: string, n: number) => {
-  const d = new Date(iso + 'T12:00:00')
-  d.setDate(d.getDate() + n)
+  const d = new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5)
   return d.toISOString().slice(0, 10)
 }
 
 // Auto-generated milestones from the target/due/delivery date; guidance is general.
 export function autoMilestones(data: AppData): Milestone[] {
-  const { phase, targetDate } = data.profile
+  const { phase } = data.profile
+  const targetDate = pregnancyTargetDate(data)
   const male = data.kind === 'male'
   if (!targetDate) return []
   const out: Milestone[] = []
@@ -26,7 +27,7 @@ export function autoMilestones(data: AppData): Milestone[] {
       out.push({ date: addDays(targetDate, -60), title: 'Preconception visit & baseline labs' })
     }
     out.push({ date: addDays(targetDate, -30), title: 'Review vaccinations & medications' })
-    out.push({ date: targetDate, title: 'Target conception window opens' })
+    out.push({ date: targetDate, title: pregnancyTimeline(data).startTryingDate ? 'Planned start of trying' : 'Target conception window opens' })
   } else if (phase === 'pregnancy') {
     const wk = (w: number, title: string) => out.push({ date: addDays(targetDate, (w - 40) * 7), title: `Week ${w}: ${title}` })
     if (male) {

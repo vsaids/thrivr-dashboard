@@ -1,17 +1,19 @@
 import { today, type AppData } from './data'
+import { isCalendarDate } from './pregnancy'
 
 const DAY = 864e5
 const dateMs = (date: string) => Date.parse(`${date}T00:00:00Z`)
 const shift = (date: string, days: number) => new Date(dateMs(date) + days * DAY).toISOString().slice(0, 10)
 
 export function cycleStarts(data: AppData): string[] {
-  const periods = [...new Set(data.logs.filter((l) => l.period).map((l) => l.date))].sort()
+  const profilePeriod = data.kind === 'female' && data.profile.lastMenstrualPeriodDate ? [data.profile.lastMenstrualPeriodDate] : []
+  const periods = [...new Set([...data.logs.filter((l) => l.period).map((l) => l.date), ...profilePeriod])].filter(isCalendarDate).sort()
   return periods.filter((d, i) => i === 0 || (dateMs(d) - dateMs(periods[i - 1])) / DAY > 5)
 }
 
-export function latestWeight(data: AppData) {
+export function latestWeight(data: AppData, asOf = today()) {
   return [...data.logs]
-    .filter((l) => l.date <= today() && l.weightKg !== undefined && Number.isFinite(l.weightKg) && l.weightKg > 0)
+    .filter((l) => l.date <= asOf && l.weightKg !== undefined && Number.isFinite(l.weightKg) && l.weightKg > 0)
     .sort((a, b) => b.date.localeCompare(a.date))[0]
 }
 
