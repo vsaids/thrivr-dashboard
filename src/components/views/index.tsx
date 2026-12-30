@@ -8,6 +8,7 @@ import { flagFor } from '../../domain/insights'
 import { money, splitBill, type PersonCharges } from '../../domain/carrier'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
 import { isPdf, readDocDetails } from '../shared/pdf'
+import { useUiStyle } from '../../useUiStyle'
 
 type Update = (fn: (d: AppData) => AppData) => void
 interface P { data: AppData; update: Update }
@@ -591,7 +592,13 @@ export function Checklist({ data, update }: P) {
   )
 }
 
+const LOOKS = [
+  ['modern', 'Dashboard-First Modern', 'Rounded cards, soft shadows and a gradient welcome banner.'],
+  ['enterprise', 'Clean Enterprise', 'Flat, compact and bordered, like a business app.'],
+] as const
+
 export function Settings({ data, update, replace }: P & { replace: (d: AppData) => void }) {
+  const { style, setStyle } = useUiStyle()
   const { profile } = data
   const set = (patch: Partial<typeof profile>) => update((d) => ({ ...d, profile: { ...d.profile, ...patch } }))
   const exportJson = () => {
@@ -605,6 +612,15 @@ export function Settings({ data, update, replace }: P & { replace: (d: AppData) 
     try { replace({ ...JSON.parse(await f.text()), kind: data.kind }) } catch { alert('Invalid backup file') }
   }
   return (
+    <>
+    <section className="card">
+      <h2>Look</h2>
+      <p className="muted">Saved in this browser.</p>
+      <div className="chips">
+        {LOOKS.map(([id, name]) => <button key={id} className={style === id ? 'on' : ''} onClick={() => setStyle(id)}>{name}</button>)}
+      </div>
+      <p className="muted">{LOOKS.find(([id]) => id === style)?.[2]}</p>
+    </section>
     <section className="card">
       <h2>Profile & backup</h2>
       <div className="grid">
@@ -633,5 +649,6 @@ export function Settings({ data, update, replace }: P & { replace: (d: AppData) 
       <button onClick={exportJson}>Export JSON</button>{' '}
       <label className="inline">Import JSON <input type="file" accept=".json" onChange={(e) => importJson(e.target.files?.[0])} /></label>
     </section>
+    </>
   )
 }

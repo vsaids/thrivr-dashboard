@@ -20,6 +20,7 @@ import {
   AppBar,
   Avatar,
   Box,
+  Button,
   Card,
   CardActionArea,
   CardContent,
@@ -34,6 +35,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material'
+import { useUiStyle } from '../../useUiStyle'
 
 const TABS = [
   ['Home', HomeRounded],
@@ -60,7 +62,7 @@ const DESCRIPTIONS: Record<Exclude<Tab, 'Home'>, string> = {
   Documents: 'Browse, open and manage everything you uploaded.',
   Carrier: 'Phone bills split per person, month by month.',
   Checklist: 'Tasks and to-dos to stay on track.',
-  Settings: 'Profile details and data backup.',
+  Settings: 'Look, profile details and data backup.',
   'UI preview': 'Compare two sample styles with mock data.',
   Admin: 'Manage user accounts.',
 }
@@ -70,16 +72,32 @@ export type Tab = (typeof TABS)[number][0] | (typeof ADMIN_TAB)[0]
 function Home({ username, tabs, open }: { username: string; tabs: readonly (readonly [Tab, typeof HomeRounded])[]; open: (tab: Tab) => void }) {
   const [hour] = useState(() => new Date().getHours())
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const modern = useUiStyle().style === 'modern'
+  const has = (t: Tab) => tabs.some(([name]) => name === t)
   return (
     <Box>
-      <Typography variant="h4" component="h1" sx={{ fontWeight: 750 }}>{greeting}, {username}</Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>Health, lifestyle and budget in one place. Where would you like to go?</Typography>
+      {modern ? (
+        <Box sx={{ p: { xs: 3, md: 4 }, mb: 3, borderRadius: 4, color: '#fff', background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #38bdf8 100%)', boxShadow: '0 12px 30px rgba(37, 99, 235, 0.25)' }}>
+          <Typography variant="overline" sx={{ opacity: 0.85 }}>Thrivr</Typography>
+          <Typography variant="h4" component="h1" sx={{ mt: 0.5 }}>{greeting}, {username}</Typography>
+          <Typography sx={{ opacity: 0.88, mt: 0.5 }}>Health, lifestyle and budget in one place. Where would you like to go?</Typography>
+          <Box sx={{ display: 'flex', gap: 1, mt: 2.5, flexWrap: 'wrap' }}>
+            {has('Dashboard') && <Button variant="contained" onClick={() => open('Dashboard')} sx={{ bgcolor: '#fff', color: 'primary.dark', '&:hover': { bgcolor: '#eff6ff' } }}>Open dashboard</Button>}
+            {has('Upload') && <Button onClick={() => open('Upload')} sx={{ color: '#fff', border: '1px solid rgba(255,255,255,0.55)' }}>Upload a document</Button>}
+          </Box>
+        </Box>
+      ) : (
+        <>
+          <Typography variant="h4" component="h1">{greeting}, {username}</Typography>
+          <Typography color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>Health, lifestyle and budget in one place. Where would you like to go?</Typography>
+        </>
+      )}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
         {tabs.filter(([name]) => name !== 'Home').map(([name, Icon]) => (
-          <Card key={name} variant="outlined" sx={{ borderRadius: 3 }}>
+          <Card key={name}>
             <CardActionArea onClick={() => open(name)} sx={{ height: '100%' }}>
-              <CardContent sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
-                <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.dark' }}><Icon /></Avatar>
+              <CardContent sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', p: modern ? 2.5 : 2 }}>
+                <Avatar variant="rounded" sx={{ bgcolor: 'primary.light', color: 'primary.main', borderRadius: modern ? 2.5 : 1 }}><Icon /></Avatar>
                 <Box>
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{name}</Typography>
                   <Typography variant="body2" color="text.secondary">{DESCRIPTIONS[name as Exclude<Tab, 'Home'>]}</Typography>
@@ -128,11 +146,8 @@ export function TrackerLayout({ storageDescription, username, email, isAdmin, on
             selected={name === tab}
             onClick={() => { setTab(name); setMobileOpen(false) }}
             sx={{
-              borderRadius: 2.5,
               minHeight: 44,
               px: 1.5,
-              '&.Mui-selected': { color: 'primary.dark', bgcolor: 'primary.light' },
-              '&.Mui-selected:hover': { bgcolor: 'primary.light' },
             }}
           >
             <ListItemIcon sx={{ minWidth: 38, color: 'inherit' }}><Icon fontSize="small" /></ListItemIcon>
