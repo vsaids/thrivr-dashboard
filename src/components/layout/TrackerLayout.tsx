@@ -10,10 +10,9 @@ import {
   HomeRounded,
   LogoutRounded,
   MenuRounded,
-  PaletteRounded,
+  PersonRounded,
   PhoneIphoneRounded,
   ScienceRounded,
-  SettingsRounded,
   UploadFileRounded,
 } from '@mui/icons-material'
 import {
@@ -40,6 +39,8 @@ import { useUiStyle } from '../../useUiStyle'
 const TABS = [
   ['Home', HomeRounded],
   ['Dashboard', DashboardRounded],
+  ['Profile', PersonRounded],
+  ['Preparation', FavoriteRounded],
   ['Calendar', CalendarMonthRounded],
   ['Daily log', EditNoteRounded],
   ['Labs', ScienceRounded],
@@ -47,14 +48,14 @@ const TABS = [
   ['Documents', DescriptionRounded],
   ['Carrier', PhoneIphoneRounded],
   ['Checklist', ChecklistRounded],
-  ['Settings', SettingsRounded],
-  ['UI preview', PaletteRounded],
 ] as const
 const ADMIN_TAB = ['Admin', AdminPanelSettingsRounded] as const
 const DRAWER_WIDTH = 264
 
 const DESCRIPTIONS: Record<Exclude<Tab, 'Home'>, string> = {
   Dashboard: 'Your health at a glance: trends and insights.',
+  Profile: 'Your private health profile, measurements and goals.',
+  Preparation: 'Weight, nutrition, medications and fertile-window estimates.',
   Calendar: 'See your daily logs month by month.',
   'Daily log': 'Record symptoms, supplements and daily measurements.',
   Labs: 'Track lab results over time.',
@@ -62,8 +63,6 @@ const DESCRIPTIONS: Record<Exclude<Tab, 'Home'>, string> = {
   Documents: 'Browse, open and manage everything you uploaded.',
   Carrier: 'Phone bills split per person, month by month.',
   Checklist: 'Tasks and to-dos to stay on track.',
-  Settings: 'Look, profile details and data backup.',
-  'UI preview': 'Compare two sample styles with mock data.',
   Admin: 'Manage user accounts.',
 }
 
@@ -112,6 +111,7 @@ function Home({ username, tabs, open }: { username: string; tabs: readonly (read
 }
 
 interface TrackerLayoutProps {
+  initialTab?: Tab
   storageDescription: string
   username: string
   email: string
@@ -120,8 +120,8 @@ interface TrackerLayoutProps {
   children: (tab: Exclude<Tab, 'Home'>) => ReactNode
 }
 
-export function TrackerLayout({ storageDescription, username, email, isAdmin, onSignOut, children }: TrackerLayoutProps) {
-  const [tab, setTab] = useState<Tab>('Home')
+export function TrackerLayout({ initialTab = 'Home', storageDescription, username, email, isAdmin, onSignOut, children }: TrackerLayoutProps) {
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [mobileOpen, setMobileOpen] = useState(false)
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 

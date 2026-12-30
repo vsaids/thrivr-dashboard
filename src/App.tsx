@@ -6,17 +6,20 @@ import { loadCurrentUser, type CurrentUser } from './backend/session'
 import { useAppData } from './backend/store'
 import { AdminUsers } from './components/admin/AdminUsers'
 import { AuthScreen } from './components/auth/AuthScreen'
-import { Carrier, Checklist, DailyLogView, Documents, Labs, Settings, UploadDocument } from './components/views'
+import { Carrier, Checklist, DailyLogView, Documents, Labs, UploadDocument } from './components/views'
 import { Dashboard } from './components/dashboard/Dashboard'
 import { CalendarView } from './components/calendar/CalendarView'
 import { TrackerLayout, type Tab } from './components/layout/TrackerLayout'
-import { UiPreview } from './components/preview/UiPreview'
+import { ProfileView } from './components/views/ProfileView'
+import { Preparation } from './components/views/Preparation'
+import type { AppData } from './domain/data'
 
-function Tracker({ tab }: { tab: Exclude<Tab, 'Admin' | 'Home' | 'UI preview'> }) {
-  const { data, error, update, replace } = useAppData()
-  if (!data) return error
-    ? <Alert severity="error">{error}</Alert>
-    : <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 280 }}><CircularProgress aria-label="Loading health data" /></Box>
+function Tracker({ tab, data, error, update }: {
+  tab: Exclude<Tab, 'Admin' | 'Home'>
+  data: AppData
+  error: string
+  update: (fn: (d: AppData) => AppData) => void
+}) {
   const p = { data, update }
   return (
     <>
@@ -24,12 +27,13 @@ function Tracker({ tab }: { tab: Exclude<Tab, 'Admin' | 'Home' | 'UI preview'> }
       {tab === 'Dashboard' && <Dashboard {...p} />}
       {tab === 'Calendar' && <CalendarView {...p} />}
       {tab === 'Daily log' && <DailyLogView {...p} />}
+      {tab === 'Profile' && <ProfileView {...p} />}
+      {tab === 'Preparation' && <Preparation {...p} />}
       {tab === 'Labs' && <Labs {...p} />}
       {tab === 'Upload' && <UploadDocument {...p} saveFile={api.putFile} />}
       {tab === 'Documents' && <Documents {...p} saveFile={api.putFile} loadFile={api.getFile} deleteFile={api.deleteFile} />}
       {tab === 'Carrier' && <Carrier {...p} saveFile={api.putFile} loadFile={api.getFile} />}
       {tab === 'Checklist' && <Checklist {...p} />}
-      {tab === 'Settings' && <Settings {...p} replace={replace} />}
     </>
   )
 }
@@ -46,15 +50,24 @@ function Main({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void })
       </Box>
     )
   }
+  return <Workspace user={user} onSignOut={onSignOut} />
+}
+
+function Workspace({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void }) {
+  const { data, error, update } = useAppData()
+  if (!data) return error
+    ? <Alert severity="error">{error}</Alert>
+    : <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><CircularProgress aria-label="Loading health data" /></Box>
   return (
     <TrackerLayout
+      initialTab={data.profile.completed ? 'Home' : 'Profile'}
       storageDescription="Private · stored in your AWS account"
       username={user.username}
       email={user.email}
       isAdmin={user.isAdmin}
       onSignOut={onSignOut}
     >
-      {(tab) => (tab === 'Admin' ? (user.isAdmin ? <AdminUsers currentUserId={user.id} /> : null) : tab === 'UI preview' ? <UiPreview /> : <Tracker tab={tab} />)}
+      {(tab) => (tab === 'Admin' ? (user.isAdmin ? <AdminUsers currentUserId={user.id} /> : null) : <Tracker tab={tab} data={data} error={error} update={update} />)}
     </TrackerLayout>
   )
 }

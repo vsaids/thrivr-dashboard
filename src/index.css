@@ -88,6 +88,7 @@ th { color: #64748b; font-size: 12px; font-weight: 600; text-transform: uppercas
 .pill.event { background: #34719a; }
 .pill.milestone { background: #bd7b24; }
 .pill.period { background: #bd4d4d; }
+.pill.fertility { background: #8054a2; }
 .pill.ejac { background: #327b7c; }
 .pill.log { background: #64748b; }
 .pill.lab { background: #7562a8; }

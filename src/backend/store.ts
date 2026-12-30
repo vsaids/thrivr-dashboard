@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { defaultData, type AppData } from '../domain/data'
+import { mergeData, type AppData } from '../domain/data'
 
 export const DATA_ID = 'main'
-
-function mergeData(d: AppData | null): AppData {
-  const base = defaultData()
-  return d
-    ? { ...base, ...d, kind: base.kind, profile: { ...base.profile, ...d.profile }, config: { ...base.config, ...d.config } }
-    : base
-}
 
 export function useAppData() {
   const [data, setData] = useState<AppData | null>(null)

@@ -2,10 +2,20 @@ export type Kind = 'female' | 'male'
 export type Phase = 'preconception' | 'pregnancy' | 'postpartum'
 
 export interface Profile {
+  completed?: boolean
+  displayName?: string
   birthYear: number
   phase: Phase
   targetDate: string // planned conception / due date / delivery date depending on phase
   heightCm?: number
+  targetWeightKg?: number
+  cycleLengthDays?: number
+}
+
+export interface Medication {
+  id: string
+  name: string
+  instructions: string
 }
 
 export interface DailyLog {
@@ -23,6 +33,8 @@ export interface DailyLog {
   period?: boolean
   ejac?: number
   notes?: string
+  foodNotes?: string
+  medicationsTaken?: string[]
   symptoms: string[]
   supplements: string[]
 }
@@ -100,6 +112,7 @@ export interface AppData {
   events: CalEvent[]
   config: DashboardConfig
   profile: Profile
+  medications?: Medication[]
   logs: DailyLog[]
   labs: LabResult[]
   docs: DocMeta[]
@@ -263,6 +276,24 @@ export const defaultData = (kind: Kind = 'female'): AppData => ({
   docs: [],
   tasks: (kind === 'male' ? MALE_TASKS : DEFAULT_TASKS).map((x, i) => ({ ...x, id: `d${i}`, done: false })),
 })
+
+export function mergeData(d: AppData | null): AppData {
+  const base = defaultData(d?.kind === 'male' ? 'male' : 'female')
+  return d
+    ? { ...base, ...d, kind: base.kind, profile: { ...base.profile, ...d.profile }, config: { ...base.config, ...d.config } }
+    : base
+}
+
+export function changeKind(data: AppData, kind: Kind): AppData {
+  if (data.kind === kind) return data
+  const oldDefaults = new Set((data.kind === 'male' ? MALE_TASKS : DEFAULT_TASKS).map((t) => t.text))
+  const newDefaults = kind === 'male' ? MALE_TASKS : DEFAULT_TASKS
+  const retained = data.tasks.filter((t) => t.custom || (!newDefaults.some((next) => next.text === t.text) && (!oldDefaults.has(t.text) || t.done)))
+  const tasks = newDefaults.map((t, i) => ({
+    ...t, id: `${kind}-d${i}`, done: data.tasks.some((old) => old.text === t.text && old.done),
+  }))
+  return { ...data, kind, tasks: [...tasks, ...retained] }
+}
 
 export const today = () => {
   const d = new Date()

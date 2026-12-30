@@ -1,4 +1,6 @@
 import { MARKERS, markerRange, type AppData, type InsightCat, type Kind } from './data'
+import { cycleEstimate, latestWeight } from './preparation'
+export { cycleStarts } from './preparation'
 
 export interface Insight {
   level: 'good' | 'info' | 'warn'
@@ -23,13 +25,8 @@ export const flagFor = (marker: string, value: number, kind: Kind = 'female'): '
   return 'ok'
 }
 
-export function cycleStarts(data: AppData): string[] {
-  const periods = data.logs.filter((l) => l.period).map((l) => l.date).sort()
-  return periods.filter((d, i) => i === 0 || (new Date(d).getTime() - new Date(periods[i - 1]).getTime()) / 864e5 > 5)
-}
-
 export const bmiOf = (data: AppData) => {
-  const w = [...data.logs].filter((l) => l.weightKg).sort((a, b) => b.date.localeCompare(a.date))[0]?.weightKg
+  const w = latestWeight(data)?.weightKg
   const h = data.profile.heightCm
   return w && h ? w / (h / 100) ** 2 : undefined
 }
@@ -94,22 +91,20 @@ export function buildInsights(data: AppData): Insight[] {
   if (bmi) {
     const label = bmiCategory(bmi).label.toLowerCase()
     add('weight', bmi >= 18.5 && bmi < 25 ? 'good' : 'info', `BMI is ${bmi.toFixed(1)} (${label}). ${data.profile.phase === 'preconception' ? 'Weight in the healthy range supports fertility' + (male ? ' and sperm quality.' : ' and pregnancy outcomes.') : ''}`)
-  } else if (w.length) add('weight', 'info', 'Add your height in Settings to see BMI.')
+  } else if (w.length) add('weight', 'info', 'Add your height in Profile to see BMI.')
 
   if (!male && month.length >= 5 && data.profile.phase !== 'postpartum') {
     const pct = (month.filter((l) => l.supplements.includes('Folic acid / Folate') || l.supplements.includes('Prenatal vitamin')).length / month.length) * 100
     if (pct < config.supplementTarget) add('nutrition', 'warn', `Folate/prenatal vitamin logged on only ${pct.toFixed(0)}% of days this month (target ${config.supplementTarget}%).`)
   }
 
-  const starts = male ? [] : cycleStarts(data)
-  if (starts.length >= 3) {
-    const gaps = starts.slice(1).map((d, i) => (new Date(d).getTime() - new Date(starts[i]).getTime()) / 864e5)
-    const a = avg(gaps)
-    const next = new Date(new Date(starts[starts.length - 1]).getTime() + a * 864e5)
-    const ov = new Date(next.getTime() - 14 * 864e5)
-    add('cycle', 'info', `Average cycle ${a.toFixed(0)} days. Next period ~${iso(next)}, estimated ovulation ~${iso(ov)} (fertile window is the ~5 days before).`)
-    if (a < 21 || a > 35) add('cycle', 'warn', 'Your average cycle is outside 21-35 days; consider mentioning it to your doctor.')
-  }
+  const estimate = cycleEstimate(data)
+  if (estimate?.status === 'estimated')
+    add('cycle', 'info', `Estimated next period ${estimate.nextPeriod}, ovulation ${estimate.ovulation}, fertile window ${estimate.fertileStart} to ${estimate.fertileEnd}. Calendar estimates cannot confirm ovulation and are not contraception.`)
+  else if (estimate?.status === 'irregular')
+    add('cycle', 'info', 'Cycle dates vary or fall outside the estimator range. Predictions are withheld; discuss tracking with your clinician.')
+  else if (estimate?.status === 'outdated')
+    add('cycle', 'info', 'The estimated period date has passed. Log your next period; if pregnancy is possible, consider a pregnancy test and clinician follow-up.')
 
   const bbt = data.logs.filter((l) => l.bbtC).sort((a, b) => a.date.localeCompare(b.date)).slice(-20)
   if (!male && bbt.length >= 10) {

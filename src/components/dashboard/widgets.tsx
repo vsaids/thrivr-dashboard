@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { MARKERS, rangeText, supplementsFor, type AppData } from '../../domain/data'
-import { bmiCategory, bmiOf, buildInsights, cycleStarts, flagFor, glucoseCategory, hba1cCategory } from '../../domain/insights'
+import { bmiCategory, bmiOf, buildInsights, flagFor, glucoseCategory, hba1cCategory } from '../../domain/insights'
+import { CycleSummary } from '../views/Preparation'
 import { autoMilestones } from '../../domain/milestones'
 import { Trend } from '../shared/ui'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
@@ -19,7 +20,6 @@ export interface WidgetDef {
 }
 
 const sortedLogs = (d: AppData) => [...d.logs].sort((a, b) => a.date.localeCompare(b.date))
-const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 export function Status({ data }: WidgetProps) {
   const { profile } = data
@@ -82,7 +82,7 @@ export function Weight({ data }: WidgetProps) {
     <>
       {bmi ? (
         <p>BMI <b>{bmi.toFixed(1)}</b> <span className={`badge ${bmiCategory(bmi).tone}`}>{bmiCategory(bmi).label}</span> <span className="muted">(healthy 18.5–24.9)</span></p>
-      ) : <p className="muted">Set height in Settings to see BMI.</p>}
+      ) : <p className="muted">Set height in Profile to see BMI.</p>}
       <Trend rows={rows} keys={['weightKg']} />
     </>
   )
@@ -175,17 +175,7 @@ export function Ejaculation({ data }: WidgetProps) {
 }
 
 export function Cycle({ data }: WidgetProps) {
-  const starts = cycleStarts(data)
-  if (starts.length < 2) return <p className="muted">Mark period days in the Daily log (two or more cycles) to see cycle stats.</p>
-  const gaps = starts.slice(1).map((d, i) => Math.round((new Date(d).getTime() - new Date(starts[i]).getTime()) / 864e5))
-  const a = avg(gaps)
-  const next = new Date(new Date(starts[starts.length - 1]).getTime() + a * 864e5).toISOString().slice(0, 10)
-  return (
-    <>
-      <div className="stats"><div><b>{a.toFixed(0)}</b><span>avg cycle (days)</span></div><div><b>{starts.length}</b><span>cycles</span></div><div><b>{next}</b><span>next period</span></div></div>
-      <p className="muted">Recent cycles: {gaps.slice(-6).join(', ')} days</p>
-    </>
-  )
+  return <CycleSummary data={data} />
 }
 
 export function ChecklistWidget({ data, update }: WidgetProps) {

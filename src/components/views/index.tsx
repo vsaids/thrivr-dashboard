@@ -61,6 +61,12 @@ export function DailyLogView({ data, update }: P) {
       <div className="chips">{supplementsFor(data.kind).map((s) => <button key={s} className={log.supplements.includes(s) ? 'on' : ''} onClick={() => toggle('supplements', s)}>{s}</button>)}</div>
       <h3>Symptoms</h3>
       <div className="chips">{symptomsFor(data.kind).map((s) => <button key={s} className={log.symptoms.includes(s) ? 'on' : ''} onClick={() => toggle('symptoms', s)}>{s}</button>)}</div>
+      {!!data.medications?.length && <>
+        <h3>Medications taken</h3>
+        <p className="muted">Follow your prescribed instructions. Checked means taken on this date, not a dose recommendation.</p>
+        {data.medications.map((m) => <label key={m.id} className="inline"><input type="checkbox" checked={log.medicationsTaken?.includes(m.id) ?? false} onChange={(e) => save({ medicationsTaken: e.target.checked ? [...(log.medicationsTaken ?? []), m.id] : log.medicationsTaken?.filter((id) => id !== m.id) })} />{m.name} - {m.instructions}</label>)}
+      </>}
+      <label>Food & meal notes<textarea value={log.foodNotes ?? ''} onChange={(e) => save({ foodNotes: e.target.value })} placeholder="Meals, snacks, and habits to discuss with your clinician" /></label>
       <label>Notes<textarea value={log.notes ?? ''} onChange={(e) => save({ notes: e.target.value })} /></label>
       {existing && <button className="danger" onClick={() => update((d) => ({ ...d, logs: d.logs.filter((l) => l.date !== date) }))}>Delete this day</button>}
     </section>
@@ -599,8 +605,6 @@ const LOOKS = [
 
 export function Settings({ data, update, replace }: P & { replace: (d: AppData) => void }) {
   const { style, setStyle } = useUiStyle()
-  const { profile } = data
-  const set = (patch: Partial<typeof profile>) => update((d) => ({ ...d, profile: { ...d.profile, ...patch } }))
   const exportJson = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
@@ -622,18 +626,13 @@ export function Settings({ data, update, replace }: P & { replace: (d: AppData) 
       <p className="muted">{LOOKS.find(([id]) => id === style)?.[2]}</p>
     </section>
     <section className="card">
-      <h2>Profile & backup</h2>
-      <div className="grid">
-        <label>Birth year<input type="number" value={profile.birthYear} onChange={(e) => set({ birthYear: +e.target.value })} /></label>
-        <label>Height (cm)<input type="number" value={profile.heightCm ?? ''} onChange={(e) => set({ heightCm: num(e.target.value) })} /></label>
-        <label>Phase<select value={profile.phase} onChange={(e) => set({ phase: e.target.value as Phase })}>{(Object.keys(PHASE_LABEL) as Phase[]).map((p) => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}</select></label>
-        <label>{profile.phase === 'preconception' ? 'Target conception date' : profile.phase === 'pregnancy' ? 'Due date' : 'Delivery date'}<input type="date" value={profile.targetDate} onChange={(e) => set({ targetDate: e.target.value })} /></label>
-      </div>
+      <h2>Plans & backup</h2>
+      <p className="muted">Edit personal details and weight goals in Profile.</p>
       <h3>Supplement plan</h3>
       <p className="muted">Dose and how many times per week you take each one. Adherence on the dashboard is measured against this.</p>
       <div className="grid">
         {supplementsFor(data.kind).map((s) => {
-          const plan = profile && data.config.supplementPlan?.[s]
+          const plan = data.config.supplementPlan?.[s]
           const save = (patch: Partial<{ dose: string; perWeek: number }>) =>
             update((d) => ({ ...d, config: { ...d.config, supplementPlan: { ...d.config.supplementPlan, [s]: { dose: '', perWeek: 7, ...d.config.supplementPlan?.[s], ...patch } } } }))
           return (

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { today, uid, type AppData, type CalEvent } from '../../domain/data'
 import { autoMilestones } from '../../domain/milestones'
+import { cycleEstimate } from '../../domain/preparation'
 
 interface Item {
-  type: 'event' | 'milestone' | 'period' | 'ejac' | 'log' | 'lab' | 'doc'
+  type: 'event' | 'milestone' | 'period' | 'fertility' | 'ejac' | 'log' | 'lab' | 'doc'
   text: string
   eventId?: string
   done?: boolean
@@ -17,6 +18,14 @@ function itemsByDate(data: AppData): Map<string, Item[]> {
   const push = (date: string, item: Item) => map.set(date, [...(map.get(date) ?? []), item])
   data.events.forEach((e) => push(e.date, { type: 'event', text: e.title, eventId: e.id, done: e.done }))
   autoMilestones(data).forEach((m) => push(m.date, { type: 'milestone', text: m.title }))
+  const estimate = cycleEstimate(data)
+  if (estimate?.status === 'estimated') {
+    push(estimate.nextPeriod, { type: 'fertility', text: 'Estimated next period' })
+    for (let day = 0; day <= 5; day++) {
+      const date = new Date(Date.parse(`${estimate.fertileStart}T00:00:00Z`) + day * 864e5).toISOString().slice(0, 10)
+      push(date, { type: 'fertility', text: date === estimate.ovulation ? 'Estimated ovulation' : 'Estimated fertile window' })
+    }
+  }
   data.logs.forEach((l) => {
     if (l.period) push(l.date, { type: 'period', text: 'Period' })
     if (l.ejac) push(l.date, { type: 'ejac', text: `Ejaculation x${l.ejac}` })
@@ -33,7 +42,7 @@ export function CalendarView({ data, update }: { data: AppData; update: (fn: (d:
   const [selected, setSelected] = useState(today())
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<CalEvent['kind']>('appointment')
-  const [filter, setFilter] = useState<Record<Item['type'], boolean>>({ event: true, milestone: true, period: true, ejac: true, log: true, lab: true, doc: true })
+  const [filter, setFilter] = useState<Record<Item['type'], boolean>>({ event: true, milestone: true, period: true, fertility: true, ejac: true, log: true, lab: true, doc: true })
   const items = useMemo(() => itemsByDate(data), [data])
 
   const first = new Date(ym.y, ym.m, 1).getDay()
@@ -73,10 +82,11 @@ export function CalendarView({ data, update }: { data: AppData; update: (fn: (d:
           })}
         </div>
         <div className="chips legend">
-          {([['event', 'My events'], ['milestone', 'Milestones'], ['period', 'Period'], ['ejac', 'Ejaculation'], ['log', 'Daily logs'], ['lab', 'Labs'], ['doc', 'Documents']] as const).filter(([t]) => (data.kind === 'male' ? t !== 'period' : t !== 'ejac')).map(([t, label]) => (
+          {([['event', 'My events'], ['milestone', 'Milestones'], ['period', 'Period'], ['fertility', 'Fertility estimates'], ['ejac', 'Ejaculation'], ['log', 'Daily logs'], ['lab', 'Labs'], ['doc', 'Documents']] as const).filter(([t]) => (data.kind === 'male' ? t !== 'period' && t !== 'fertility' : t !== 'ejac')).map(([t, label]) => (
             <button key={t} className={`pill ${t}${filter[t] ? '' : ' off'}`} onClick={() => setFilter({ ...filter, [t]: !filter[t] })}>{label}</button>
           ))}
         </div>
+        {data.kind === 'female' && data.profile.phase === 'preconception' && <p className="muted">Fertility dates are calendar estimates, not confirmed ovulation or contraception. See Preparation for details.</p>}
       </section>
       <section className="card">
         <h2>{selected}</h2>

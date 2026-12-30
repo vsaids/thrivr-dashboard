@@ -10,11 +10,15 @@ The app's insights are general information only—not medical advice or a substi
 - Per-user data: every row is owned by one user and protected by row-level security
 - The first account created becomes the admin. Admins can disable/enable accounts and grant or revoke admin, but cannot read other users' health data
 - Configurable dashboard, daily logs, lab trends, calendar, document uploads (up to 8 MB each), checklists
+- Private Profile page for each account: display name, sex for health tracking, birth year, height, current weight, phase, optional agreed weight goal and usual cycle length. Changing sex updates standard checklist tasks and preserves custom tasks and completed history.
+- Preparation overview with general nutrition and habit guidance, weight-goal tracking, and a medication list using clinician/label instructions. Daily log records food notes and medications taken; no dose recommendations, interaction checking, or automatic reminders.
+- Period-based fertile-window estimates shared by Preparation, Dashboard, and Calendar. Enter a usual cycle length with one logged period, or log two period starts. Estimates use up to six recent cycle intervals and assume ovulation about 14 days before the next period; predictions are withheld for variable cycles, intervals outside 21–35 days, or a predicted period date that has passed. Period days separated by more than five days are treated as separate starts, so missing logs can affect estimates. Estimates cannot confirm ovulation and must not be used as contraception.
 - Reads details from uploaded PDFs with selectable text, in the browser: lab values (can be added to Labs) and amount due, due date, billing period and usage from phone, electricity and water bills
 - Carrier tab for uploading T-Mobile PDF bills and listing them by amount due, due date and billing period
-- JSON export/import of your data; uploaded documents are not included
 
 ## Architecture
+
+For a couple, create two separate accounts, then fill out **Profile** in each. Accounts without a completed health profile open Profile first after sign-in (including existing accounts); sex and birth year are explicitly entered rather than prefilled with defaults. Height, weight, and goals are optional. Health profiles, medication lists, goals, and logs stay in the existing owner-only data storage, not the admin-visible account table. There is no partner sharing. Use **Preparation** for the overview and **Daily log** to record measurements, period days, food, and medications. Weight goals and medication/supplement decisions should be agreed with a clinician, especially when pregnancy is possible.
 
 | Piece | Service |
 | --- | --- |
