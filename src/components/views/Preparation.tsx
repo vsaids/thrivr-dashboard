@@ -4,7 +4,7 @@ import { cycleEstimate, latestWeight } from '../../domain/preparation'
 
 export function CycleSummary({ data }: { data: AppData }) {
   const estimate = cycleEstimate(data)
-  if (!estimate) return <p className="muted">Estimates are available during preconception for female profiles. Mark period days in Daily log; log at least two period starts, or enter your usual cycle length in Profile with one logged period.</p>
+  if (!estimate) return <p className="muted">Estimates are available during preconception for female profiles. Mark period days in Daily log; log at least two period starts, or enter your usual cycle length in Edit profile with one logged period. Click your name at the bottom of the sidebar to edit your profile.</p>
   if (estimate.status === 'irregular') return <p className="muted">Logged cycles vary or fall outside the range used by this estimator. Calendar predictions are withheld; discuss cycle tracking with your clinician.</p>
   if (estimate.status === 'outdated') return <p className="muted">The estimated next period date has passed. Log your next period when it occurs. If pregnancy is possible, consider a pregnancy test and follow up with your clinician.</p>
   return <>
@@ -49,7 +49,7 @@ export function Preparation({ data, update }: { data: AppData; update: (fn: (d: 
       <h2>{data.profile.displayName ? `${data.profile.displayName}'s preparation` : 'Preconception preparation'}</h2>
       <p className="muted">Tracking and general education only, not a fertility diagnosis or treatment plan. Arrange a preconception visit to review nutrition, medications, supplements, vaccinations, and any health conditions.</p>
       <h3>Weight & habits</h3>
-      <p>{weight ? `Latest weight: ${weight.weightKg} kg on ${weight.date}.` : 'Add your current weight and height in Profile, then record progress in Daily log.'}</p>
+      <p>{weight ? `Latest weight: ${weight.weightKg} kg on ${weight.date}.` : 'Click your name at the bottom of the sidebar to add your current weight and height, then record progress in Daily log.'}</p>
       {data.profile.phase === 'preconception' && goal !== undefined && <p>Agreed goal: {goal} kg.{weight && ` Difference from goal: ${(weight.weightKg! - goal).toFixed(1)} kg.`}</p>}
       <p className="muted">{data.profile.phase === 'pregnancy' ? 'During pregnancy, discuss appropriate weight gain and activity with your prenatal clinician; do not pursue a weight-loss plan here.' : 'Focus on sustainable eating, activity, and sleep rather than rapid weight loss. Weight goals need individual clinical advice.'}</p>
       <h3>Food & daily routine</h3>

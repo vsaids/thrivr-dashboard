@@ -9,13 +9,13 @@ import { AuthScreen } from './components/auth/AuthScreen'
 import { Carrier, Checklist, DailyLogView, Documents, Labs, UploadDocument } from './components/views'
 import { Dashboard } from './components/dashboard/Dashboard'
 import { CalendarView } from './components/calendar/CalendarView'
-import { TrackerLayout, type Tab } from './components/layout/TrackerLayout'
+import { TrackerLayout, type ContentTab } from './components/layout/TrackerLayout'
 import { ProfileView } from './components/views/ProfileView'
 import { Preparation } from './components/views/Preparation'
 import type { AppData } from './domain/data'
 
 function Tracker({ tab, data, error, update }: {
-  tab: Exclude<Tab, 'Admin' | 'Home'>
+  tab: Exclude<ContentTab, 'Admin'>
   data: AppData
   error: string
   update: (fn: (d: AppData) => AppData) => void

@@ -82,7 +82,7 @@ export function Weight({ data }: WidgetProps) {
     <>
       {bmi ? (
         <p>BMI <b>{bmi.toFixed(1)}</b> <span className={`badge ${bmiCategory(bmi).tone}`}>{bmiCategory(bmi).label}</span> <span className="muted">(healthy 18.5–24.9)</span></p>
-      ) : <p className="muted">Set height in Profile to see BMI.</p>}
+      ) : <p className="muted">Click your name at the bottom of the sidebar and set your height to see BMI.</p>}
       <Trend rows={rows} keys={['weightKg']} />
     </>
   )

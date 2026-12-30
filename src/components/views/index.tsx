@@ -627,7 +627,7 @@ export function Settings({ data, update, replace }: P & { replace: (d: AppData) 
     </section>
     <section className="card">
       <h2>Plans & backup</h2>
-      <p className="muted">Edit personal details and weight goals in Profile.</p>
+      <p className="muted">Click your name at the bottom of the sidebar to edit your personal details.</p>
       <h3>Supplement plan</h3>
       <p className="muted">Dose and how many times per week you take each one. Adherence on the dashboard is measured against this.</p>
       <div className="grid">

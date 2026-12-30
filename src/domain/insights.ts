@@ -91,7 +91,7 @@ export function buildInsights(data: AppData): Insight[] {
   if (bmi) {
     const label = bmiCategory(bmi).label.toLowerCase()
     add('weight', bmi >= 18.5 && bmi < 25 ? 'good' : 'info', `BMI is ${bmi.toFixed(1)} (${label}). ${data.profile.phase === 'preconception' ? 'Weight in the healthy range supports fertility' + (male ? ' and sperm quality.' : ' and pregnancy outcomes.') : ''}`)
-  } else if (w.length) add('weight', 'info', 'Add your height in Profile to see BMI.')
+  } else if (w.length) add('weight', 'info', 'Click your name at the bottom of the sidebar and add your height to see BMI.')
 
   if (!male && month.length >= 5 && data.profile.phase !== 'postpartum') {
     const pct = (month.filter((l) => l.supplements.includes('Folic acid / Folate') || l.supplements.includes('Prenatal vitamin')).length / month.length) * 100
