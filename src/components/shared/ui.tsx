@@ -11,7 +11,7 @@ export function Trend({ rows, keys, colors, band, height = 220 }: { rows: object
         <YAxis domain={['auto', 'auto']} fontSize={11} />
         <Tooltip />
         {(lo !== undefined || hi !== undefined) && <ReferenceArea y1={lo} y2={hi} fill="#4caf50" fillOpacity={0.12} />}
-        {keys.map((k, i) => <Line key={k} dataKey={k} stroke={colors?.[i] ?? '#d6336c'} connectNulls />)}
+        {keys.map((k, i) => <Line key={k} dataKey={k} stroke={colors?.[i] ?? '#2563eb'} connectNulls />)}
       </LineChart>
     </ResponsiveContainer>
   )

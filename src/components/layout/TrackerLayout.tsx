@@ -7,8 +7,10 @@ import {
   DescriptionRounded,
   EditNoteRounded,
   FavoriteRounded,
+  HomeRounded,
   LogoutRounded,
   MenuRounded,
+  PaletteRounded,
   PhoneIphoneRounded,
   ScienceRounded,
   SettingsRounded,
@@ -18,6 +20,9 @@ import {
   AppBar,
   Avatar,
   Box,
+  Card,
+  CardActionArea,
+  CardContent,
   Divider,
   Drawer,
   IconButton,
@@ -31,6 +36,7 @@ import {
 } from '@mui/material'
 
 const TABS = [
+  ['Home', HomeRounded],
   ['Dashboard', DashboardRounded],
   ['Calendar', CalendarMonthRounded],
   ['Daily log', EditNoteRounded],
@@ -40,11 +46,52 @@ const TABS = [
   ['Carrier', PhoneIphoneRounded],
   ['Checklist', ChecklistRounded],
   ['Settings', SettingsRounded],
+  ['UI preview', PaletteRounded],
 ] as const
 const ADMIN_TAB = ['Admin', AdminPanelSettingsRounded] as const
 const DRAWER_WIDTH = 264
 
+const DESCRIPTIONS: Record<Exclude<Tab, 'Home'>, string> = {
+  Dashboard: 'Your health at a glance: trends and insights.',
+  Calendar: 'See your daily logs month by month.',
+  'Daily log': 'Record symptoms, supplements and daily measurements.',
+  Labs: 'Track lab results over time.',
+  Upload: 'Add a document such as a lab report or bill.',
+  Documents: 'Browse, open and manage everything you uploaded.',
+  Carrier: 'Phone bills split per person, month by month.',
+  Checklist: 'Tasks and to-dos to stay on track.',
+  Settings: 'Profile details and data backup.',
+  'UI preview': 'Compare two sample styles with mock data.',
+  Admin: 'Manage user accounts.',
+}
+
 export type Tab = (typeof TABS)[number][0] | (typeof ADMIN_TAB)[0]
+
+function Home({ username, tabs, open }: { username: string; tabs: readonly (readonly [Tab, typeof HomeRounded])[]; open: (tab: Tab) => void }) {
+  const [hour] = useState(() => new Date().getHours())
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  return (
+    <Box>
+      <Typography variant="h4" component="h1" sx={{ fontWeight: 750 }}>{greeting}, {username}</Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>Health, lifestyle and budget in one place. Where would you like to go?</Typography>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+        {tabs.filter(([name]) => name !== 'Home').map(([name, Icon]) => (
+          <Card key={name} variant="outlined" sx={{ borderRadius: 3 }}>
+            <CardActionArea onClick={() => open(name)} sx={{ height: '100%' }}>
+              <CardContent sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
+                <Avatar sx={{ bgcolor: 'primary.light', color: 'primary.dark' }}><Icon /></Avatar>
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{name}</Typography>
+                  <Typography variant="body2" color="text.secondary">{DESCRIPTIONS[name as Exclude<Tab, 'Home'>]}</Typography>
+                </Box>
+              </CardContent>
+            </CardActionArea>
+          </Card>
+        ))}
+      </Box>
+    </Box>
+  )
+}
 
 interface TrackerLayoutProps {
   storageDescription: string
@@ -52,11 +99,11 @@ interface TrackerLayoutProps {
   email: string
   isAdmin: boolean
   onSignOut: () => void
-  children: (tab: Tab) => ReactNode
+  children: (tab: Exclude<Tab, 'Home'>) => ReactNode
 }
 
 export function TrackerLayout({ storageDescription, username, email, isAdmin, onSignOut, children }: TrackerLayoutProps) {
-  const [tab, setTab] = useState<Tab>('Dashboard')
+  const [tab, setTab] = useState<Tab>('Home')
   const [mobileOpen, setMobileOpen] = useState(false)
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 
@@ -159,7 +206,7 @@ export function TrackerLayout({ storageDescription, username, email, isAdmin, on
       </Drawer>
       <Box component="main" sx={{ ml: { md: `${DRAWER_WIDTH}px` }, minWidth: 0, minHeight: '100vh', pt: '68px' }}>
         <Box sx={{ width: '100%', maxWidth: 1600, mx: 'auto', p: { xs: 2, sm: 3, lg: 4 } }}>
-          {children(tab)}
+          {tab === 'Home' ? <Home username={username} tabs={tabs} open={setTab} /> : children(tab)}
         </Box>
       </Box>
     </Box>

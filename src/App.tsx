@@ -10,8 +10,9 @@ import { Carrier, Checklist, DailyLogView, Documents, Labs, Settings, UploadDocu
 import { Dashboard } from './components/dashboard/Dashboard'
 import { CalendarView } from './components/calendar/CalendarView'
 import { TrackerLayout, type Tab } from './components/layout/TrackerLayout'
+import { UiPreview } from './components/preview/UiPreview'
 
-function Tracker({ tab }: { tab: Exclude<Tab, 'Admin'> }) {
+function Tracker({ tab }: { tab: Exclude<Tab, 'Admin' | 'Home' | 'UI preview'> }) {
   const { data, error, update, replace } = useAppData()
   if (!data) return error
     ? <Alert severity="error">{error}</Alert>
@@ -53,7 +54,7 @@ function Main({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void })
       isAdmin={user.isAdmin}
       onSignOut={onSignOut}
     >
-      {(tab) => (tab === 'Admin' ? (user.isAdmin ? <AdminUsers currentUserId={user.id} /> : null) : <Tracker tab={tab} />)}
+      {(tab) => (tab === 'Admin' ? (user.isAdmin ? <AdminUsers currentUserId={user.id} /> : null) : tab === 'UI preview' ? <UiPreview /> : <Tracker tab={tab} />)}
     </TrackerLayout>
   )
 }
