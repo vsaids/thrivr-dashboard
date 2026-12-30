@@ -4,7 +4,7 @@ import { cycleEstimate } from '../../domain/preparation'
 
 const countdown = (days: number) => days > 0 ? `${days} days to go` : days === 0 ? 'Today' : `${-days} days ago`
 
-export function PregnancyTimeline({ data, asOf }: { data: AppData; asOf?: string }) {
+export function PregnancyTimeline({ data, asOf, readOnly = false }: { data: AppData; asOf?: string; readOnly?: boolean }) {
   const [currentDate, setCurrentDate] = useState(today)
   useEffect(() => {
     if (asOf) return
@@ -16,7 +16,7 @@ export function PregnancyTimeline({ data, asOf }: { data: AppData; asOf?: string
   const cycle = cycleEstimate(data, date)
   return <>
     <h3>Pregnancy timeline</h3>
-    <p className="muted">Click your name at the bottom of the sidebar to set or update these dates in Edit profile.</p>
+    <p className="muted">{readOnly ? 'These dates were entered by your partner. Only they can update them.' : 'Click your name at the bottom of the sidebar to set or update these dates in Edit profile.'}</p>
     <div className="stats">
       <div><b>{timeline.startTryingDate ?? 'Not set'}</b><span>Planned start of trying</span>{timeline.tryingCountdownDays !== undefined && <span>{countdown(timeline.tryingCountdownDays)}</span>}</div>
       <div><b>{timeline.plannedConceptionDate ?? 'Not set'}</b><span>Planned conception date</span>{timeline.conceptionCountdownDays !== undefined && <span>{countdown(timeline.conceptionCountdownDays)}</span>}</div>

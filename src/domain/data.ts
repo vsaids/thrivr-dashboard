@@ -4,6 +4,9 @@ export type Phase = 'preconception' | 'pregnancy' | 'postpartum'
 export interface Profile {
   completed?: boolean
   displayName?: string
+  email?: string
+  dob?: string
+  phone?: string
   birthYear: number
   phase: Phase
   targetDate: string // planned conception / due date / delivery date depending on phase

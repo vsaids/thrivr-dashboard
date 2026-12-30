@@ -29,7 +29,8 @@ const toUser = (p: ProfileRow): CurrentUser => ({
 
 // Returns null when signed out. Creates the profile row on first sign-in.
 export async function loadCurrentUser(): Promise<CurrentUser | null> {
-  const { data: sessionData } = await backend.auth.getSession()
+  const { data: sessionData, error: sessionError } = await backend.auth.getSession()
+  fail(sessionError)
   const user = sessionData.session?.user
   if (!user) return null
 
@@ -42,11 +43,22 @@ export async function loadCurrentUser(): Promise<CurrentUser | null> {
   let profile = await read()
   if (!profile) {
     const email = user.email ?? ''
-    await backend.from('profiles').insert({ email, username: user.name || email.split('@')[0] })
+    const { error } = await backend.from('profiles').insert({ email, username: user.name || email.split('@')[0] })
+    fail(error)
     profile = await read()
   }
   if (!profile) throw new Error('Could not load your profile.')
+  const { error } = await backend.rpc('sync_account_profile')
+  fail(error)
+  profile = await read()
+  if (!profile) throw new Error('Could not refresh your profile.')
   return toUser(profile)
+}
+
+export async function updateAccountName(name: string, current: CurrentUser): Promise<void> {
+  if (name === current.username) return
+  const { error } = await backend.auth.updateUser({ name })
+  fail(error)
 }
 
 export interface AdminUser {

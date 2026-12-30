@@ -10,9 +10,7 @@ for (const isAdmin of [false, true]) {
       <TrackerLayout
         storageDescription="Private"
         username="Example"
-        email="example@example.invalid"
         isAdmin={isAdmin}
-        onSignOut={() => {}}
       >
         {(tab) => <p>{tab}</p>}
       </TrackerLayout>,
@@ -31,14 +29,14 @@ for (const isAdmin of [false, true]) {
 
 const groups: { tab: Tab; features: string[]; excluded: string[] }[] = [
   { tab: 'LifeStyle', features: ['Daily log', 'Calendar', 'Checklist'], excluded: ['Labs', 'Carrier', 'Dashboard', '2027 Goals'] },
-  { tab: 'Health', features: ['Dashboard', 'Preparation', '2027 Goals', 'Labs', 'Documents', 'Upload'], excluded: ['Carrier', 'Daily log', 'Checklist'] },
+  { tab: 'Health', features: ['Dashboard', 'Preparation', '2027 Goals', 'Partner', 'Labs', 'Documents', 'Upload'], excluded: ['Carrier', 'Daily log', 'Checklist'] },
   { tab: 'Budget', features: ['Carrier', 'Documents', 'Upload'], excluded: ['Preparation', 'Labs', 'Daily log', '2027 Goals'] },
 ]
 
 for (const { tab, features, excluded } of groups) {
   test(`${tab} opens its existing feature cards rather than an empty page`, () => {
     const html = renderToStaticMarkup(
-      <TrackerLayout initialTab={tab} storageDescription="Private" username="Example" email="example@example.invalid" isAdmin={false} onSignOut={() => {}}>
+      <TrackerLayout initialTab={tab} storageDescription="Private" username="Example" isAdmin={false}>
         {() => <p>Unexpected content route</p>}
       </TrackerLayout>,
     )
@@ -51,12 +49,13 @@ for (const { tab, features, excluded } of groups) {
 
 test('an existing feature renders with a return link to its group', () => {
   const html = renderToStaticMarkup(
-    <TrackerLayout initialTab="Carrier" storageDescription="Private" username="Example" email="example@example.invalid" isAdmin={false} onSignOut={() => {}}>
+    <TrackerLayout initialTab="Carrier" storageDescription="Private" username="Example" isAdmin={false}>
       {(tab) => <p>{tab === 'Carrier' ? 'Carrier content' : 'Wrong feature'}</p>}
     </TrackerLayout>,
   )
   assert.match(html, /Carrier content/)
-  assert.match(html, /aria-label="Back to Budget"/)
+  assert.match(html, /<nav[^>]*aria-label="Breadcrumb"[^>]*>.*aria-label="Back to Budget"/)
+  assert.doesNotMatch(html, /<header|aria-label="Sign out"/)
   assert.doesNotMatch(html, /Wrong feature/)
 })
 
@@ -66,9 +65,7 @@ test('the internal profile screen remains available for onboarding without a nav
       initialTab="Profile"
       storageDescription="Private"
       username="Example"
-      email="example@example.invalid"
       isAdmin={false}
-      onSignOut={() => {}}
     >
       {(tab) => <p>{tab === 'Profile' ? 'Profile editor content' : 'Other content'}</p>}
     </TrackerLayout>,

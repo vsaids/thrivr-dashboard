@@ -124,7 +124,7 @@ test('profile editing offers separate planning dates without bringing back weigh
     assert.match(html, /Planned start of trying/)
     assert.match(html, /Planned conception date/)
     assert.match(html, /First day of last menstrual period/)
-    assert.match(html, /Display name/)
+    assert.match(html, /<label>Name/)
     assert.match(html, /Sex for health tracking/)
     assert.match(html, /Height \(cm\)/)
     assert.match(html, /Current weight \(kg\)/)

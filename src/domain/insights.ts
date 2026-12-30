@@ -1,5 +1,6 @@
 import { MARKERS, markerRange, type AppData, type InsightCat, type Kind } from './data'
 import { cycleEstimate, latestWeight } from './preparation'
+import { ageOf } from './accounts'
 export { cycleStarts } from './preparation'
 
 export interface Insight {
@@ -48,7 +49,7 @@ export function buildInsights(data: AppData): Insight[] {
   const add = (cat: InsightCat, level: Insight['level'], text: string) => out.push({ cat, level, text })
   const { config } = data
   const male = data.kind === 'male'
-  const age = new Date().getFullYear() - data.profile.birthYear
+  const age = ageOf(data.profile)
   const recent = data.logs.filter((l) => l.date >= daysAgo(14))
   const month = data.logs.filter((l) => l.date >= daysAgo(30))
 

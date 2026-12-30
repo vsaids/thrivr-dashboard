@@ -4,6 +4,7 @@ import { bmiCategory, bmiOf, buildInsights, flagFor, glucoseCategory, hba1cCateg
 import { CycleSummary } from '../views/Preparation'
 import { weeklyActivity } from '../../domain/goals2027'
 import { pregnancyTargetDate } from '../../domain/pregnancy'
+import { ageOf } from '../../domain/accounts'
 import { autoMilestones } from '../../domain/milestones'
 import { Trend } from '../shared/ui'
 import { PHASE_LABEL, flagLabel } from '../shared/labels'
@@ -40,7 +41,7 @@ export function Status({ data }: WidgetProps) {
   const { profile } = data
   const targetDate = pregnancyTargetDate(data)
   const days = Math.round((new Date(targetDate).getTime() - Date.now()) / 864e5)
-  const age = new Date().getFullYear() - profile.birthYear
+  const age = ageOf(profile)
   let status: string
   if (profile.phase === 'pregnancy') status = `Week ${Math.min(Math.max(40 - Math.round(days / 7), 0), 42)} of 40 · due ${targetDate}`
   else if (profile.phase === 'postpartum') status = `${Math.max(Math.round(-days / 7), 0)} weeks postpartum`

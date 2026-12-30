@@ -9,15 +9,14 @@ import {
   EditNoteRounded,
   FavoriteRounded,
   HomeRounded,
-  LogoutRounded,
   MenuRounded,
   PhoneIphoneRounded,
+  PeopleRounded,
   ScienceRounded,
   TrackChangesRounded,
   UploadFileRounded,
 } from '@mui/icons-material'
 import {
-  AppBar,
   Avatar,
   Box,
   Button,
@@ -31,8 +30,6 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Toolbar,
-  Tooltip,
   Typography,
 } from '@mui/material'
 import { useUiStyle } from '../../useUiStyle'
@@ -47,6 +44,7 @@ const FEATURES = [
   ['Dashboard', DashboardRounded],
   ['Preparation', FavoriteRounded],
   ['2027 Goals', TrackChangesRounded],
+  ['Partner', PeopleRounded],
   ['Calendar', CalendarMonthRounded],
   ['Daily log', EditNoteRounded],
   ['Labs', ScienceRounded],
@@ -67,7 +65,7 @@ export type Tab = (typeof TABS)[number][0] | ContentTab
 
 const GROUP_FEATURES: Record<Group, readonly Feature[]> = {
   LifeStyle: ['Daily log', 'Calendar', 'Checklist'],
-  Health: ['Dashboard', 'Preparation', '2027 Goals', 'Labs', 'Documents', 'Upload'],
+  Health: ['Dashboard', 'Preparation', '2027 Goals', 'Partner', 'Labs', 'Documents', 'Upload'],
   Budget: ['Carrier', 'Documents', 'Upload'],
 }
 
@@ -78,6 +76,7 @@ const DESCRIPTIONS: Record<CardTab, string> = {
   Dashboard: 'Your health at a glance: trends and insights.',
   Preparation: 'Weight, nutrition, medications and fertile-window estimates.',
   '2027 Goals': 'Pregnancy preparation targets, workout progress and a countdown.',
+  Partner: "Link accounts by consent and view your partner's data read-only.",
   Calendar: 'See your daily logs month by month.',
   'Daily log': 'Record symptoms, supplements and daily measurements.',
   Labs: 'Track lab results over time.',
@@ -148,17 +147,16 @@ interface TrackerLayoutProps {
   initialTab?: Tab
   storageDescription: string
   username: string
-  email: string
   isAdmin: boolean
-  onSignOut: () => void
   children: (tab: ContentTab) => ReactNode
 }
 
-export function TrackerLayout({ initialTab = 'Home', storageDescription, username, email, isAdmin, onSignOut, children }: TrackerLayoutProps) {
+export function TrackerLayout({ initialTab = 'Home', storageDescription, username, isAdmin, children }: TrackerLayoutProps) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [group, setGroup] = useState<Group | undefined>(() => groupFor(initialTab))
   const [mobileOpen, setMobileOpen] = useState(false)
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
+  const showCrumbs = tab !== 'Home' && !isGroup(tab)
   const open = (next: Tab) => {
     setTab(next)
     setGroup(next === 'Documents' || next === 'Upload' ? group ?? 'Health' : groupFor(next))
@@ -227,32 +225,6 @@ export function TrackerLayout({ initialTab = 'Home', storageDescription, usernam
 
   return (
     <Box sx={{ minHeight: '100vh' }}>
-      <AppBar
-        position="fixed"
-        color="inherit"
-        elevation={0}
-        sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: 1, borderColor: 'divider', bgcolor: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(12px)' }}
-      >
-        <Toolbar sx={{ minHeight: '68px !important', px: { xs: 2, md: 3 } }}>
-          <IconButton edge="start" onClick={() => setMobileOpen(true)} aria-label="Open navigation" sx={{ display: { md: 'none' }, mr: 1 }}>
-            <MenuRounded />
-          </IconButton>
-          <Box sx={{ flex: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              {group && tab !== group && <><Button size="small" aria-label={`Back to ${group}`} onClick={() => open(group)}>{group}</Button><Typography color="text.secondary">/</Typography></>}
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{tab === 'Profile' ? 'Edit profile' : tab}</Typography>
-            </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>
-              {email}
-            </Typography>
-          </Box>
-          <Tooltip title="Sign out">
-            <IconButton onClick={onSignOut} aria-label="Sign out" color="default">
-              <LogoutRounded />
-            </IconButton>
-          </Tooltip>
-        </Toolbar>
-      </AppBar>
       <Drawer
         variant="permanent"
         sx={{
@@ -260,7 +232,6 @@ export function TrackerLayout({ initialTab = 'Home', storageDescription, usernam
           '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box', borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper' },
         }}
       >
-        <Toolbar sx={{ minHeight: '68px !important' }} />
         {navigation}
       </Drawer>
       <Drawer
@@ -270,11 +241,21 @@ export function TrackerLayout({ initialTab = 'Home', storageDescription, usernam
         ModalProps={{ keepMounted: true }}
         sx={{ display: { xs: 'block', md: 'none' }, '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' } }}
       >
-        <Toolbar sx={{ minHeight: '68px !important' }} />
         {navigation}
       </Drawer>
-      <Box component="main" sx={{ ml: { md: `${DRAWER_WIDTH}px` }, minWidth: 0, minHeight: '100vh', pt: '68px' }}>
+      <Box component="main" sx={{ ml: { md: `${DRAWER_WIDTH}px` }, minWidth: 0, minHeight: '100vh' }}>
         <Box sx={{ width: '100%', maxWidth: 1600, mx: 'auto', p: { xs: 2, sm: 3, lg: 4 } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: { xs: 2, md: showCrumbs ? 2 : 0 } }}>
+            <IconButton edge="start" onClick={() => setMobileOpen(true)} aria-label="Open navigation" sx={{ display: { md: 'none' } }}>
+              <MenuRounded />
+            </IconButton>
+            {showCrumbs && (
+              <Box component="nav" aria-label="Breadcrumb" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                {group && <><Button size="small" aria-label={`Back to ${group}`} onClick={() => open(group)}>{group}</Button><Typography color="text.secondary">/</Typography></>}
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{tab === 'Profile' ? 'Edit profile' : tab}</Typography>
+              </Box>
+            )}
+          </Box>
           {tab === 'Home' ? <Home username={username} cards={isAdmin ? [...GROUPS, ADMIN_TAB] : GROUPS} open={open} /> : isGroup(tab) ? (
             <Box>
               <Typography variant="h4" component="h1">{tab}</Typography>
